@@ -1,0 +1,19 @@
+{
+  "name": "pdf-toolkit",
+  "version": "1.0.0",
+  "description": "Privacy-first, on-device PDF tools for Android",
+  "private": true,
+  "workspaces": [
+    "ui",
+    "packages/*"
+  ],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspace ui"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "expo": "~58.1.0",
+    "react": "19.3.0",
+    "react-native": "0.88.1"
+  }
+}
