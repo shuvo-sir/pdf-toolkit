@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import {
   ActivityIndicator,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,11 +12,13 @@ import { ActionButton } from '../components/ActionButton';
 import { PdfFileRow } from '../components/PdfFileRow';
 import { useMergePdf } from '../hooks/useMergePdf';
 import type { RootTabScreenProps } from '../navigation/RootNavigator';
+import { SplitPdfPanel } from './SplitPdfPanel';
 
-/** Presents the Sprint 1 PDF selection, ordering, merge, and export flow. */
+/** Presents the Merge and Split tools while preserving the original merge flow. */
 export function MergePdfScreen({
   navigation,
 }: RootTabScreenProps<'MergePdf'>) {
+  const [mode, setMode] = useState<'merge' | 'split'>('merge');
   const {
     files,
     isBusy,
@@ -31,7 +35,35 @@ export function MergePdfScreen({
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <View style={styles.modeSwitcher}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: mode === 'merge' }}
+          onPress={() => setMode('merge')}
+          style={[styles.modeButton, mode === 'merge' && styles.activeModeButton]}
+        >
+          <Text style={[styles.modeLabel, mode === 'merge' && styles.activeModeLabel]}>
+            Merge
+          </Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: mode === 'split' }}
+          onPress={() => setMode('split')}
+          style={[styles.modeButton, mode === 'split' && styles.activeModeButton]}
+        >
+          <Text style={[styles.modeLabel, mode === 'split' && styles.activeModeLabel]}>
+            Split
+          </Text>
+        </Pressable>
+      </View>
+      <View
+        style={[
+          styles.modeContent,
+          mode !== 'merge' && styles.hiddenContent,
+        ]}
+      >
+        <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title}>Merge PDFs</Text>
         <Text style={styles.description}>
           Choose at least two PDFs, arrange them in the order you want, and save
@@ -116,13 +148,43 @@ export function MergePdfScreen({
             <Text style={styles.loadingText}>Processing PDFs on device…</Text>
           </View>
         ) : null}
-      </ScrollView>
+        </ScrollView>
+      </View>
+      <View
+        style={[
+          styles.modeContent,
+          mode !== 'split' && styles.hiddenContent,
+        ]}
+      >
+        <SplitPdfPanel onViewFiles={() => navigation.navigate('Files')} />
+      </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#F6F8FC' },
+  modeSwitcher: {
+    flexDirection: 'row',
+    padding: 4,
+    marginHorizontal: 20,
+    marginTop: 10,
+    marginBottom: 8,
+    borderRadius: 12,
+    backgroundColor: '#E8EEFC',
+  },
+  modeButton: {
+    flex: 1,
+    minHeight: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 9,
+  },
+  activeModeButton: { backgroundColor: '#FFFFFF' },
+  modeLabel: { color: '#596579', fontSize: 14, fontWeight: '600' },
+  activeModeLabel: { color: '#1C3F9B', fontWeight: '700' },
+  modeContent: { flex: 1 },
+  hiddenContent: { display: 'none' },
   content: { padding: 20, paddingBottom: 36 },
   title: { color: '#17233B', fontSize: 28, fontWeight: '800', marginBottom: 8 },
   description: { color: '#596579', fontSize: 15, lineHeight: 22, marginBottom: 16 },

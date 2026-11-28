@@ -36,7 +36,7 @@ subscriptions. We are offline, honest, and sell a **one-time Pro unlock**.
 |---|---|---|
 | PDF read/write | `pdf-lib` | Runs on JS thread; cap input ~50 MB |
 | PDF viewer | `react-native-webview` + `pdfjs-dist` | Bundled PDF.js; works offline in Expo Go |
-| PDF thumbnails | `react-native-pdf-thumbnail` | Per-page PNG |
+| PDF thumbnails | Bundled `pdfjs-dist` in WebView | Offline page grid and selected-page preview; no new native module |
 | File pick | `expo-document-picker` | SAF-compliant |
 | File I/O | `expo-file-system` | App-private storage via the modern `File` API |
 | Sharing | `expo-sharing` | Share a saved PDF from My Files |
@@ -54,7 +54,7 @@ Anything else → **ask first**.
 | 1 | Scaffold + **Merge PDFs** (pick → reorder → merge → save) | ✅ complete |
 | 1.5 | Auto-save merged PDFs + in-app file browser with tap-to-open and long-press share/delete | ✅ complete |
 | 1.6 | In-app PDF viewer (WebView + bundled PDF.js) | ✅ complete |
-| 2 | Split PDF (thumbnail grid, tap pages, export range) | ⬜ |
+| 2 | Split PDF (thumbnail grid, page/range selection, preview, export) | 🟡 implemented; Android device verification pending |
 | 3 | PDF → Image (per-page PNG/JPG export) | ⬜ |
 | 4 | Image → PDF | ⬜ |
 | 5 | Home screen grid + recent-files history (local JSON or SQLite) | ⬜ |
@@ -90,7 +90,7 @@ library). Deferred until after Sprint 3.
 |---|---|
 | `expo-file-system` SDK 52+ changed APIs | Use the modern `File`/`Directory` API for private file operations. `expo-file-system/legacy` `getContentUriAsync` remains required to grant an Android viewer access to a saved PDF; keep the legacy import only for this function. |
 | Reading app-private PDFs in the viewer | Use `new File(uri).arrayBuffer()`. On device, `fetch(uri)` returned the 14-byte text `File not found` for an externally openable saved PDF. |
-| PDF rendering in Expo Go | Use WebView + bundled `pdfjs-dist` with worker disabled; render page 1 first and remaining pages on demand. Native `react-native-pdf` requires a dev build. |
+| PDF rendering in Expo Go | Use WebView + bundled `pdfjs-dist` with worker disabled; the viewer renders later pages on demand, while Split renders the first thumbnail immediately and lazily loads more as the grid scrolls. Native `react-native-pdf` requires a dev build. |
 | `atob` / `btoa` crash on large files | Use chunked `Uint8Array ↔ base64` helpers (chunk size `0x8000`). |
 | `pdf-lib` loads whole PDF into memory | Cap input ~50 MB; warn above that; process one doc at a time; test on 3–4 GB RAM device. |
 | `PDFDocument.load()` throws on encrypted PDFs | Pass `{ ignoreEncryption: true }`. Won't decrypt — just skips the check. |
@@ -119,6 +119,41 @@ library). Deferred until after Sprint 3.
 3. Exact install commands (`npx expo install` vs `npm install` — be precise).
 4. A 5–10 item **acceptance checklist** I can run on a real device.
 5. A short **"known risks for this sprint"** list.
+
+### Sprint 2 implementation notes
+
+- Split is available as a mode on the existing Merge tab. It supports individual
+  page toggles and comma-separated page/range input (for example `1, 3-5`).
+- The selected pages can be previewed in original page order before export.
+- Exported PDFs are saved on-device in the existing My Files collection.
+- No dependencies or Android permissions were added; no install command is
+  required for this feature.
+
+#### Sprint 2 Android acceptance checklist
+
+1. Select a multi-page PDF and confirm the page count, thumbnail grid, and
+   thumbnail progress appear.
+2. Tap non-adjacent pages, then preview and confirm the same pages appear in
+   original order.
+3. Add a range such as `2-4` and another page such as `6`; confirm duplicates
+   do not increase the selection count.
+4. Try `0`, a reversed range, malformed syntax, and a page beyond the document;
+   confirm each is rejected and export is disabled until fixed.
+5. Export selected pages; open the saved `split-...pdf` from My Files and verify
+   its page count and order.
+6. Cancel the picker, then try password-protected and damaged PDFs; confirm
+   cancellation preserves the current selection and failures show useful errors.
+7. Test a larger PDF near the 50 MB limit and confirm the UI stays responsive,
+   displays processing progress, and either completes or reports a clear error.
+8. Use the feature offline and confirm the existing light-blue theme and Merge
+   workflow remain intact.
+
+#### Sprint 2 known risks
+
+- PDF.js thumbnail rendering and pdf-lib extraction both use device memory;
+  larger documents may be slow or hit memory limits on low-memory devices.
+- Android WebView rendering and document-picker URI behavior still require
+  verification on a real device.
 
 ---
 

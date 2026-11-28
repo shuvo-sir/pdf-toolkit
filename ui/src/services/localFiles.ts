@@ -28,15 +28,28 @@ export async function ensureMergedDir(): Promise<string> {
 
 /** Saves merged PDF bytes in app-private storage. */
 export async function saveMergedBytes(bytes: Uint8Array): Promise<SavedFile> {
+  return savePdfBytes(bytes, 'merged');
+}
+
+/** Saves split PDF bytes in app-private storage. */
+export async function saveSplitBytes(bytes: Uint8Array): Promise<SavedFile> {
+  return savePdfBytes(bytes, 'split');
+}
+
+/** Writes a generated PDF to the shared private collection with a tool prefix. */
+async function savePdfBytes(
+  bytes: Uint8Array,
+  prefix: 'merged' | 'split',
+): Promise<SavedFile> {
   let file: File | undefined;
   try {
     const directory = new Directory(await ensureMergedDir());
     let timestamp = new Date();
-    file = new File(directory, `${formatTimestamp(timestamp)}.pdf`);
+    file = new File(directory, `${prefix}-${formatTimestamp(timestamp)}.pdf`);
 
     for (let attempt = 0; file.exists && attempt < 1000; attempt += 1) {
       timestamp = new Date(timestamp.getTime() + 1000);
-      file = new File(directory, `${formatTimestamp(timestamp)}.pdf`);
+      file = new File(directory, `${prefix}-${formatTimestamp(timestamp)}.pdf`);
     }
     if (file.exists) throw new Error('Could not find an available filename.');
 
@@ -149,16 +162,17 @@ export async function shareSavedFiles(uris: string[]): Promise<void> {
 /** Formats a local date as the sortable filename suffix used for saved PDFs. */
 function formatTimestamp(date: Date): string {
   const pad = (value: number) => String(value).padStart(2, '0');
-  return `merged-${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
     date.getDate(),
   )}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
 }
 
 /** Parses the timestamp suffix for SDK/platforms without file modification times. */
 function timestampFromFilename(name: string): number | undefined {
-  const match = /^merged-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})(\d{2})\.pdf$/i.exec(
-    name,
-  );
+  const match =
+    /^(?:merged|split)-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})(\d{2})\.pdf$/i.exec(
+      name,
+    );
   if (!match) return undefined;
   const [, year, month, day, hour, minute, second] = match;
   return new Date(

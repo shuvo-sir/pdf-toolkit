@@ -23,37 +23,14 @@ export async function pickPdfFiles(
 
   const selected: PdfInput[] = [];
   for (const asset of selection.assets) {
-    const uriScheme = asset.uri.includes('://')
-      ? `${asset.uri.split('://')[0]}://`
-      : 'unknown://';
-    console.log('Picked URI:', asset.uri);
-    console.log('Picked URI scheme:', uriScheme);
-
-    const hasPdfExtension = asset.name.toLowerCase().endsWith('.pdf');
-    if (asset.mimeType !== 'application/pdf' && !hasPdfExtension) {
-      throw new Error(`${asset.name} is not a PDF file.`);
-    }
-
-    const info = await FS.getInfoAsync(asset.uri);
-    const sizeBytes = asset.size ?? (info.exists ? info.size : undefined);
-    if (typeof sizeBytes !== 'number' || sizeBytes <= 0) {
-      throw new Error(`Could not read the size of ${asset.name}.`);
-    }
-    if (sizeBytes > MAX_INPUT_BYTES) {
-      throw new Error(`${asset.name} exceeds the 50 MB PDF limit.`);
-    }
+    const file = await toPdfInput(asset);
     if (
-      existingFiles.some((file) => file.uri === asset.uri) ||
-      selected.some((file) => file.uri === asset.uri)
+      existingFiles.some((existing) => existing.uri === file.uri) ||
+      selected.some((existing) => existing.uri === file.uri)
     ) {
       continue;
     }
-    selected.push({
-      id: asset.uri,
-      name: asset.name,
-      uri: asset.uri,
-      sizeBytes,
-    });
+    selected.push(file);
   }
 
   const combinedSize = [...existingFiles, ...selected].reduce(
@@ -64,4 +41,45 @@ export async function pickPdfFiles(
     throw new Error('Selected PDFs exceed the combined 50 MB limit.');
   }
   return [...existingFiles, ...selected];
+}
+
+/**
+ * Opens the system picker for exactly one PDF.
+ *
+ * @returns The validated local PDF, or null when the user cancels.
+ * @throws If the picked file is not a readable PDF or exceeds the size limit.
+ */
+export async function pickPdfFile(): Promise<PdfInput | null> {
+  const selection = await DocumentPicker.getDocumentAsync({
+    type: 'application/pdf',
+    multiple: false,
+    copyToCacheDirectory: true,
+  });
+  if (selection.canceled) return null;
+  return toPdfInput(selection.assets[0]);
+}
+
+/** Validates a picker result and resolves its local size. */
+async function toPdfInput(
+  asset: DocumentPicker.DocumentPickerAsset,
+): Promise<PdfInput> {
+  const hasPdfExtension = asset.name.toLowerCase().endsWith('.pdf');
+  if (asset.mimeType !== 'application/pdf' && !hasPdfExtension) {
+    throw new Error(`${asset.name} is not a PDF file.`);
+  }
+
+  const info = await FS.getInfoAsync(asset.uri);
+  const sizeBytes = asset.size ?? (info.exists ? info.size : undefined);
+  if (typeof sizeBytes !== 'number' || sizeBytes <= 0) {
+    throw new Error(`Could not read the size of ${asset.name}.`);
+  }
+  if (sizeBytes > MAX_INPUT_BYTES) {
+    throw new Error(`${asset.name} exceeds the 50 MB PDF limit.`);
+  }
+  return {
+    id: asset.uri,
+    name: asset.name,
+    uri: asset.uri,
+    sizeBytes,
+  };
 }

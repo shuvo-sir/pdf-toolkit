@@ -7,6 +7,227 @@ const PDFJS_WORKER_ASSET = require('../../assets/pdfjs/pdf.worker.min.txt');
 
 /** Builds an offline HTML viewer from a PDF and the bundled PDF.js sources. */
 export async function buildPdfViewerHtml(bytes: Uint8Array): Promise<string> {
+  const { pdfjsSource, workerSource } = await loadPdfJsSources();
+  return buildViewerHtml(bytesToBase64(bytes), pdfjsSource, workerSource);
+}
+
+/**
+ * Builds an offline, interactive thumbnail grid for a local PDF.
+ *
+ * @param bytes PDF contents to render.
+ * @returns Self-contained HTML that reports page and preview progress via WebView.
+ * @throws If the bundled PDF.js assets are unavailable or incompatible.
+ */
+export async function buildPdfThumbnailHtml(
+  base64Pdf: string,
+): Promise<string> {
+  const { pdfjsSource, workerSource } = await loadPdfJsSources();
+  const inlineWorkerModule = exposeModuleExports(
+    workerSource,
+    'pdfjsWorker',
+    ['WorkerMessageHandler'],
+  );
+  const inlinePdfjsModule = exposeModuleExports(
+    pdfjsSource,
+    '__pdfjsLib',
+    ['GlobalWorkerOptions', 'getDocument'],
+  );
+  return `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; background: #F6F8FC; color: #17233B; font-family: sans-serif; }
+    body { padding: 8px; }
+    #grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .thumb { min-width: 0; padding: 7px; border: 2px solid #DDE2EA; border-radius: 10px; background: white; color: #596579; }
+    .thumb.selected { border-color: #2457D6; background: #E8EEFF; color: #1C3F9B; }
+    .thumb.failed { border-color: #B42318; }
+    .thumb canvas { display: block; width: 100%; height: auto; background: white; }
+    .label { display: block; padding-top: 6px; font-size: 13px; font-weight: 700; }
+    #preview { display: none; }
+    .preview-page { margin: 0 0 14px; padding: 8px; background: white; box-shadow: 0 2px 8px rgba(23,35,59,.16); }
+    .preview-page canvas { display: block; width: 100%; height: auto; }
+    .preview-label { margin: 0 0 6px; color: #596579; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div id="grid"></div>
+  <div id="preview"></div>
+  <script type="module">
+    const send = (message) => window.ReactNativeWebView.postMessage(JSON.stringify(message));
+
+    try {
+      {
+        ${inlineWorkerModule}
+      }
+      {
+        ${inlinePdfjsModule}
+      }
+      const pdfjsLib = globalThis.__pdfjsLib;
+      window.Worker = undefined;
+
+      const raw = atob('${base64Pdf}');
+      const data = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) data[i] = raw.charCodeAt(i);
+      const pdf = await pdfjsLib.getDocument({
+        data,
+        disableWorkerRendering: true,
+        useWorkerFetch: false
+      }).promise;
+      if (pdf.numPages < 1) throw new Error('The PDF contains no pages.');
+
+      const grid = document.getElementById('grid');
+      const preview = document.getElementById('preview');
+      const cards = new Map();
+      const renderedPages = new Set();
+      const pendingPages = [];
+      const queuedPages = new Set();
+      let queueRunning = false;
+      let completedCount = 0;
+      for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+        const card = document.createElement('button');
+        card.className = 'thumb';
+        card.type = 'button';
+        card.dataset.page = String(pageNumber);
+        card.setAttribute('aria-label', 'Select page ' + pageNumber);
+        card.addEventListener('click', () => send({ type: 'toggle-page', page: pageNumber }));
+        const canvas = document.createElement('canvas');
+        canvas.style.aspectRatio = '0.72';
+        const label = document.createElement('span');
+        label.className = 'label';
+        label.textContent = 'Page ' + pageNumber;
+        card.append(canvas, label);
+        grid.appendChild(card);
+        cards.set(pageNumber, card);
+      }
+      window.setSelectedPages = (pages) => {
+        const selected = new Set(pages);
+        for (const [page, card] of cards) {
+          card.classList.toggle('selected', selected.has(page));
+        }
+      };
+      window.setPreviewMode = async (enabled, pages) => {
+        grid.style.display = enabled ? 'none' : 'grid';
+        preview.style.display = enabled ? 'block' : 'none';
+        if (!enabled) return;
+
+        preview.replaceChildren();
+        const selected = [...new Set(pages)].sort((a, b) => a - b);
+        for (let index = 0; index < selected.length; index++) {
+          const pageNumber = selected[index];
+          const page = await pdf.getPage(pageNumber);
+          const baseViewport = page.getViewport({ scale: 1 });
+          const scale = Math.min(1.6, (window.innerWidth - 32) / baseViewport.width);
+          const viewport = page.getViewport({ scale });
+          const section = document.createElement('section');
+          section.className = 'preview-page';
+          const label = document.createElement('p');
+          label.className = 'preview-label';
+          label.textContent = 'Page ' + pageNumber;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.ceil(viewport.width);
+          canvas.height = Math.ceil(viewport.height);
+          section.append(label, canvas);
+          preview.appendChild(section);
+          await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+          send({ type: 'preview-progress', done: index + 1, total: selected.length });
+        }
+        send({ type: 'preview-ready' });
+      };
+
+      send({ type: 'document-loaded', pages: pdf.numPages });
+      const renderThumbnail = async (pageNumber) => {
+        const page = await pdf.getPage(pageNumber);
+        const baseViewport = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: Math.min(0.35, 112 / baseViewport.width) });
+        const canvas = cards.get(pageNumber).querySelector('canvas');
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+      };
+      const processThumbnail = async (pageNumber) => {
+        if (renderedPages.has(pageNumber)) return;
+        renderedPages.add(pageNumber);
+        try {
+          await renderThumbnail(pageNumber);
+        } catch (error) {
+          const card = cards.get(pageNumber);
+          card.classList.add('failed');
+          card.querySelector('.label').textContent = 'Page ' + pageNumber + ' · preview unavailable';
+          send({
+            type: 'thumbnail-error',
+            page: pageNumber,
+            message: error && error.message ? error.message : String(error)
+          });
+        }
+        completedCount++;
+        send({ type: 'thumbnail-progress', done: completedCount, total: pdf.numPages });
+      };
+      const runQueue = async () => {
+        if (queueRunning) return;
+        queueRunning = true;
+        while (pendingPages.length > 0) {
+          const pageNumber = pendingPages.shift();
+          queuedPages.delete(pageNumber);
+          await processThumbnail(pageNumber);
+        }
+        queueRunning = false;
+      };
+      const enqueueThumbnail = (pageNumber) => {
+        if (renderedPages.has(pageNumber) || queuedPages.has(pageNumber)) return;
+        queuedPages.add(pageNumber);
+        pendingPages.push(pageNumber);
+        void runQueue();
+      };
+
+      const initialPageCount = Math.min(2, pdf.numPages);
+      await processThumbnail(1);
+      send({ type: 'web-ready' });
+      if (initialPageCount > 1) enqueueThumbnail(2);
+
+      if ('IntersectionObserver' in window) {
+        const observer = new IntersectionObserver((entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            observer.unobserve(entry.target);
+            enqueueThumbnail(Number(entry.target.dataset.page));
+          }
+        }, { rootMargin: '200px 0px' });
+        for (let pageNumber = initialPageCount + 1; pageNumber <= pdf.numPages; pageNumber++) {
+          observer.observe(cards.get(pageNumber));
+        }
+      } else {
+        const enqueueVisibleThumbnails = () => {
+          for (let pageNumber = initialPageCount + 1; pageNumber <= pdf.numPages; pageNumber++) {
+            if (renderedPages.has(pageNumber) || queuedPages.has(pageNumber)) continue;
+            const bounds = cards.get(pageNumber).getBoundingClientRect();
+            if (bounds.top < window.innerHeight + 200 && bounds.bottom > -200) {
+              enqueueThumbnail(pageNumber);
+            }
+          }
+        };
+        window.addEventListener('scroll', enqueueVisibleThumbnails);
+        enqueueVisibleThumbnails();
+      }
+    } catch (error) {
+      send({
+        type: 'error',
+        message: error && error.message ? error.message : String(error)
+      });
+    }
+  </script>
+</body>
+</html>`;
+}
+
+/** Loads bundled PDF.js and worker sources from local app assets. */
+async function loadPdfJsSources(): Promise<{
+  pdfjsSource: string;
+  workerSource: string;
+}> {
   const [pdfjsAsset, workerAsset] = await Asset.loadAsync([
     PDFJS_ASSET,
     PDFJS_WORKER_ASSET,
@@ -18,7 +239,7 @@ export async function buildPdfViewerHtml(bytes: Uint8Array): Promise<string> {
     new File(pdfjsAsset.localUri).text(),
     new File(workerAsset.localUri).text(),
   ]);
-  return buildViewerHtml(bytesToBase64(bytes), pdfjsSource, workerSource);
+  return { pdfjsSource, workerSource };
 }
 
 /** Serializes the bundled modules and PDF bytes into a self-contained viewer. */

@@ -224,7 +224,7 @@ export function FilesScreen({
             color="#8792A5"
           />
           <Text style={styles.emptyText}>
-            No PDFs yet. Merge some on the Merge tab.
+            No PDFs yet. Merge or split a PDF on the Merge tab.
           </Text>
         </View>
       ) : (
