@@ -16,20 +16,20 @@ class PdfMultiShareModule : Module() {
       val context = appContext.reactContext
         ?: throw IllegalStateException("React context is unavailable.")
       val uris = contentUris.map { Uri.parse(it) }
-      val clipData = ClipData.newUri(
+      val shareClipData = ClipData.newUri(
         context.contentResolver,
         "PDF files",
         uris.first(),
       )
       uris.drop(1).forEach { uri ->
-        clipData.addItem(ClipData.Item(uri))
+        shareClipData.addItem(ClipData.Item(uri))
       }
 
       val sendIntent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
         type = "application/pdf"
         putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
         putExtra(Intent.EXTRA_SUBJECT, "PDF files")
-        clipData = clipData
+        clipData = shareClipData
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
       }
       appContext.throwingActivity.startActivity(

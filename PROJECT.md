@@ -199,3 +199,14 @@ pdf-toolkit/
 - **Consequence:** The app bundle grows by approximately 2 MB for PDF.js and
   its worker source. Revisit this decision when moving to a development build,
   where `react-native-pdf` may be viable and better suited to native rendering.
+
+### ADR-004 addendum: Android multi-file sharing native module
+
+- **Status:** The local `pdf-multi-share` module is used by
+  `ui/src/services/localFiles.ts` through the `PdfMultiShare` native-module
+  lookup. It provides Android `ACTION_SEND_MULTIPLE` sharing with Parcelable
+  content URIs and read permissions; Expo's JavaScript share API handles one
+  file at a time.
+- **Update:** Fixed a Kotlin name-shadowing compile error by renaming the local
+  `ClipData` value to `shareClipData`. The module remains required for bulk
+  sharing from My Files.
