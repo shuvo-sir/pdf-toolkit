@@ -55,7 +55,7 @@ export function useMergePdf() {
     setSavedFile(null);
   }
 
-  /** Merges the current order and saves the result in app-private storage. */
+  /** Merges the current order and saves the result to the platform's output folder. */
   async function mergeAndSave(): Promise<void> {
     setIsMerging(true);
     setError(null);

@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Platform,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -21,7 +22,7 @@ import {
 } from '../services/localFiles';
 import type { RootTabScreenProps } from '../navigation/RootNavigator';
 
-/** Shows saved merged PDFs and their open, share, and delete actions. */
+/** Shows saved PDFs and images with their open, share, and delete actions. */
 export function FilesScreen({
   navigation,
 }: RootTabScreenProps<'Files'>) {
@@ -39,8 +40,11 @@ export function FilesScreen({
       setSelectedUris((current) =>
         current.filter((uri) => savedFiles.some((file) => file.uri === uri)),
       );
-    } catch {
-      Alert.alert('Could not load files', 'Please try again.');
+    } catch (reason) {
+      Alert.alert(
+        'Could not load files',
+        reason instanceof Error ? reason.message : 'Please try again.',
+      );
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -143,10 +147,15 @@ export function FilesScreen({
   return (
     <View style={styles.screen}>
       <View style={styles.heading}>
-        <Text style={styles.title}>My Files</Text>
-        <Text style={styles.summary}>
-          {files.length} {files.length === 1 ? 'file' : 'files'} • {formatSize(totalBytes)} used
-        </Text>
+        <View style={styles.headingText}>
+          <Text style={styles.title}>My Files</Text>
+          <Text style={styles.summary}>
+            {files.length} {files.length === 1 ? 'file' : 'files'} • {formatSize(totalBytes)} used
+          </Text>
+          {Platform.OS === 'android' ? (
+            <Text style={styles.location}>Saved to Documents/PDFToolkit</Text>
+          ) : null}
+        </View>
       </View>
       {selectedFiles.length > 0 ? (
         <View style={styles.selectionPanel}>
@@ -268,7 +277,7 @@ export function FilesScreen({
                     : `Select ${item.name}`
                   : item.mimeType === 'application/pdf'
                     ? `Open ${item.name}`
-                    : `Share ${item.name}`
+                    : `View ${item.name}`
               }
               accessibilityState={{ selected: selectedUris.includes(item.uri) }}
               onPress={() => {
@@ -282,9 +291,10 @@ export function FilesScreen({
                     name: item.name,
                   });
                 } else {
-                  void shareSavedFile(item.uri).catch((reason: unknown) =>
-                    showFileError(reason, 'share image'),
-                  );
+                  navigation.navigate('ImageViewer', {
+                    uri: item.uri,
+                    name: item.name,
+                  });
                 }
               }}
               onLongPress={() => toggleSelection(item)}
@@ -342,9 +352,17 @@ function formatSize(bytes: number): string {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#F6F8FC' },
-  heading: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 12 },
+  heading: {
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  headingText: { flex: 1 },
   title: { color: '#17233B', fontSize: 25, fontWeight: '800' },
   summary: { color: '#687385', fontSize: 13, marginTop: 4 },
+  location: { color: '#687385', fontSize: 11, marginLeft: 8 },
   loading: { marginTop: 48 },
   selectionPanel: {
     backgroundColor: '#FFFFFF',

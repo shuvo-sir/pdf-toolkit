@@ -7,6 +7,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Pressable, Text } from 'react-native';
 import { FilesScreen } from '../screens/FilesScreen';
+import { ImageViewerScreen } from '../screens/ImageViewerScreen';
 import { MergePdfScreen } from '../screens/MergePdfScreen';
 import { PdfViewerScreen } from '../screens/PdfViewerScreen';
 
@@ -18,6 +19,7 @@ export type RootTabParamList = {
 export type RootStackParamList = {
   Tabs: undefined;
   PdfViewer: { uri: string; name: string };
+  ImageViewer: { uri: string; name: string };
 };
 
 export type RootStackScreenProps<RouteName extends keyof RootStackParamList> =
@@ -83,13 +85,14 @@ function TabsNavigator() {
   );
 }
 
-/** Wraps the tabs and full-screen PDF viewer in a native stack. */
+/** Wraps the tabs and full-screen file viewers in a native stack. */
 export function RootNavigator() {
   return (
     <NavigationContainer>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="Tabs" component={TabsNavigator} />
         <Stack.Screen name="PdfViewer" component={PdfViewerScreen} />
+        <Stack.Screen name="ImageViewer" component={ImageViewerScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );

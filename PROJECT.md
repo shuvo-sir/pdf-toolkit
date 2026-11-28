@@ -38,7 +38,7 @@ subscriptions. We are offline, honest, and sell a **one-time Pro unlock**.
 | PDF viewer | `react-native-webview` + `pdfjs-dist` | Bundled PDF.js; works offline in Expo Go |
 | PDF thumbnails | Bundled `pdfjs-dist` in WebView | Offline page grid and selected-page preview; no new native module |
 | File pick | `expo-document-picker` | SAF-compliant |
-| File I/O | `expo-file-system` | App-private storage via the modern `File` API |
+| File I/O | `expo-file-system` + local `PdfMultiShare` module | Private files via modern `File` API; Android exports via scoped MediaStore in `Documents/PDFToolkit` |
 | Sharing | `expo-sharing` | Share a saved PDF from My Files |
 | Android PDF open | `expo-intent-launcher` | Opens saved PDFs in an installed viewer |
 | Binary bridge | `react-native-blob-util` | Large file handling |
@@ -76,7 +76,7 @@ library). Deferred until after Sprint 3.
 
 ## 5. Non-Negotiable Constraints
 
-- [ ] **No `MANAGE_EXTERNAL_STORAGE`.** Save merged PDFs in app-private storage; use SAF only for user-initiated external file access. Violating this is a **Play Store rejection**.
+- [ ] **No `MANAGE_EXTERNAL_STORAGE`.** Android generated PDFs and images use the app-owned `Documents/PDFToolkit` MediaStore folder, created automatically with scoped storage. Never request broad storage access. iOS may continue using app-private storage. No silent private fallback on Android.
 - [ ] **All processing on-device.** If a task seems to need a server, **stop and ask** — never silently add a backend.
 - [ ] **No analytics or crash SDKs in v1** unless explicitly approved (plan: Sentry later).
 - [ ] **Free tier = 2–3 exports/day + one small banner ad.** No interstitials. No ads covering buttons.
@@ -88,8 +88,8 @@ library). Deferred until after Sprint 3.
 
 | Gotcha | Fix |
 |---|---|
-| `expo-file-system` SDK 52+ changed APIs | Use the modern `File`/`Directory` API for private file operations. `expo-file-system/legacy` `getContentUriAsync` remains required to grant an Android viewer access to a saved PDF; keep the legacy import only for this function. |
-| Reading app-private PDFs in the viewer | Use `new File(uri).arrayBuffer()`. On device, `fetch(uri)` returned the 14-byte text `File not found` for an externally openable saved PDF. |
+| `expo-file-system` SDK 52+ changed APIs | Use modern `File`/`Directory` for private files. Android shared exports use the local MediaStore module and `content://` URIs; use `getContentUriAsync` only for private files opened by another app. |
+| Reading saved PDFs in the viewer | Use `new File(uri).arrayBuffer()` for private files and MediaStore content URIs. On device, `fetch(uri)` returned the 14-byte text `File not found` for an externally openable saved PDF. |
 | PDF rendering in Expo Go | Use WebView + bundled `pdfjs-dist` with worker disabled; the viewer renders later pages on demand, while Split renders the first thumbnail immediately and lazily loads more as the grid scrolls. Native `react-native-pdf` requires a dev build. |
 | `atob` / `btoa` crash on large files | Use chunked `Uint8Array ↔ base64` helpers (chunk size `0x8000`). |
 | `pdf-lib` loads whole PDF into memory | Cap input ~50 MB; warn above that; process one doc at a time; test on 3–4 GB RAM device. |
@@ -162,7 +162,8 @@ library). Deferred until after Sprint 3.
   enter page numbers and inclusive ranges such as `1, 3-5`.
 - Preview selected pages in original page order before exporting.
 - Export PNG or JPG at a fixed 0.9 JPEG quality. PDF.js renders and saves one
-  page at a time; each image is stored privately and listed in My Files.
+  page at a time; Android images are stored in `Documents/PDFToolkit` and listed
+  in My Files.
 - The thumbnail grid, preview, and image export share one PDF.js WebView.
 - Images can be shared individually from My Files. Multi-file sharing remains
   limited to PDFs.
@@ -193,7 +194,7 @@ library). Deferred until after Sprint 3.
   rendering a very large or unusually sized page can exceed available memory.
 - Large Base64 image messages cross the WebView bridge and may be slow on
   low-memory Android devices.
-- Android WebView rendering, private image storage, and image-sharing behavior
+- Android WebView rendering, shared image storage, and image-sharing behavior
   require verification on a real device.
 
 ---

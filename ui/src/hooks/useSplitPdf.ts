@@ -112,7 +112,7 @@ export function useSplitPdf() {
     setSavedFile(null);
   }
 
-  /** Splits the selected pages and saves the result in app-private storage. */
+  /** Splits the selected pages and saves the result to the platform's output folder. */
   async function exportSelection(): Promise<void> {
     if (!file || selectedPages.length === 0 || rangeError) return;
     setIsExporting(true);

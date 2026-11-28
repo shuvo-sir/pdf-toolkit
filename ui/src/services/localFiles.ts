@@ -4,9 +4,14 @@ import * as IntentLauncher from 'expo-intent-launcher';
 import * as Sharing from 'expo-sharing';
 import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
+import { bytesToBase64 } from './binaryEncoding';
 
 interface MultiShareModule {
   shareAsync(contentUris: string[]): Promise<void>;
+  shareFileAsync(contentUri: string, mimeType: string): Promise<void>;
+  saveFile(name: string, mimeType: string, base64: string): Promise<SavedFile>;
+  listFiles(): Promise<SavedFile[]>;
+  deleteFile(uri: string): Promise<boolean>;
 }
 
 const multiShareModule =
@@ -20,6 +25,8 @@ export interface SavedFile {
   mimeType: string;
 }
 
+const CONTENT_URI_PREFIX = 'content://';
+
 /** Ensures the private merged-PDF directory exists and returns its URI. */
 export async function ensureMergedDir(): Promise<string> {
   const directory = new Directory(Paths.document, 'merged');
@@ -27,30 +34,33 @@ export async function ensureMergedDir(): Promise<string> {
   return directory.uri;
 }
 
-/** Saves merged PDF bytes in app-private storage. */
+/** Saves merged PDF bytes to Documents/PDFToolkit on Android or private storage on iOS. */
 export async function saveMergedBytes(bytes: Uint8Array): Promise<SavedFile> {
   return savePdfBytes(bytes, 'merged');
 }
 
-/** Saves split PDF bytes in app-private storage. */
+/** Saves split PDF bytes to Documents/PDFToolkit on Android or private storage on iOS. */
 export async function saveSplitBytes(bytes: Uint8Array): Promise<SavedFile> {
   return savePdfBytes(bytes, 'split');
 }
 
 /**
- * Saves one rendered page image in app-private storage.
+ * Saves one rendered page image to Documents/PDFToolkit on Android or private storage on iOS.
  *
  * @param base64 Encoded image data without a data-URL prefix.
  * @param pageNumber One-based source PDF page number.
  * @param format Output image format.
  * @returns Metadata for the saved image.
- * @throws If the image cannot be written to local storage.
+ * @throws If the image cannot be written to the platform's output storage.
  */
 export async function savePageImage(
   base64: string,
   pageNumber: number,
   format: 'png' | 'jpg',
 ): Promise<SavedFile> {
+  if (Platform.OS === 'android') {
+    return saveSharedImage(base64, pageNumber, format);
+  }
   const directory = new Directory(Paths.document, 'images');
   directory.create({ intermediates: true, idempotent: true });
 
@@ -85,11 +95,55 @@ export async function savePageImage(
   }
 }
 
-/** Writes a generated PDF to the shared private collection with a tool prefix. */
+/**
+ * Copies existing app-private outputs into the Android shared output folder.
+ * Private originals are intentionally retained until the user deletes them.
+ *
+ * @returns The number of private files copied successfully.
+ * @throws If shared storage cannot write a migrated file.
+ */
+export async function migratePrivateFiles(): Promise<number> {
+  const imageDirectory = new Directory(Paths.document, 'images');
+  const sources: File[] = [
+    ...(new Directory(Paths.document, 'merged').exists
+      ? new Directory(Paths.document, 'merged').list().filter(
+          (entry): entry is File => entry instanceof File,
+        )
+      : []),
+    ...(imageDirectory.exists
+      ? imageDirectory.list().filter(
+          (entry): entry is File => entry instanceof File,
+        )
+      : []),
+  ];
+
+  let copied = 0;
+  for (const source of sources) {
+    if (!/\.(pdf|png|jpe?g)$/i.test(source.name) || !source.exists) continue;
+    const bytes = new Uint8Array(await source.arrayBuffer());
+    await saveSharedBytes(bytes, source.name);
+    copied += 1;
+  }
+  return copied;
+}
+
+/** Writes a generated PDF to Documents/PDFToolkit on Android or private storage on iOS. */
 async function savePdfBytes(
   bytes: Uint8Array,
   prefix: 'merged' | 'split',
 ): Promise<SavedFile> {
+  if (Platform.OS === 'android') {
+    let timestamp = new Date();
+    let name = `${prefix}-${formatTimestamp(timestamp)}.pdf`;
+    const existing = new Set((await listSavedFiles()).map((file) => file.name));
+    for (let attempt = 0; existing.has(name) && attempt < 1000; attempt += 1) {
+      timestamp = new Date(timestamp.getTime() + 1000);
+      name = `${prefix}-${formatTimestamp(timestamp)}.pdf`;
+    }
+    if (existing.has(name)) throw new Error('Could not find an available filename.');
+    return saveSharedBytes(bytes, name);
+  }
+
   let file: File | undefined;
   try {
     const directory = new Directory(await ensureMergedDir());
@@ -124,8 +178,84 @@ async function savePdfBytes(
   }
 }
 
-/** Lists saved PDFs and images from the private collection, newest first. */
+/**
+ * Saves one binary file in the app-owned Documents/PDFToolkit folder.
+ *
+ * @param bytes Complete file contents.
+ * @param name Desired filename.
+ * @returns Metadata for the created shared file.
+ * @throws If the native storage module cannot write the file.
+ */
+async function saveSharedBytes(bytes: Uint8Array, name: string): Promise<SavedFile> {
+  const storage = getStorageModule();
+  const existing = new Set((await storage.listFiles()).map((file) => file.name));
+  if (existing.has(name)) {
+    const dot = name.lastIndexOf('.');
+    const base = dot >= 0 ? name.slice(0, dot) : name;
+    const extension = dot >= 0 ? name.slice(dot) : '';
+    let copyNumber = 2;
+    while (existing.has(`${base}-copy-${copyNumber}${extension}`)) copyNumber += 1;
+    name = `${base}-copy-${copyNumber}${extension}`;
+  }
+
+  return storage.saveFile(name, mimeTypeFromName(name), bytesToBase64(bytes));
+}
+
+/** Saves one rendered page image in the Android shared output folder. */
+async function saveSharedImage(
+  base64: string,
+  pageNumber: number,
+  format: 'png' | 'jpg',
+): Promise<SavedFile> {
+  let timestamp = new Date();
+  let name = imageFileName(timestamp, pageNumber, format);
+  const existing = new Set((await listSavedFiles()).map((file) => file.name));
+  for (let attempt = 0; existing.has(name) && attempt < 1000; attempt += 1) {
+    timestamp = new Date(timestamp.getTime() + 1000);
+    name = imageFileName(timestamp, pageNumber, format);
+  }
+  if (existing.has(name)) throw new Error('Could not find an available filename.');
+
+  const storage = getStorageModule();
+  return storage.saveFile(
+    name,
+    format === 'png' ? 'image/png' : 'image/jpeg',
+    base64,
+  );
+}
+
+/** Returns the native scoped-storage bridge or explains when a rebuild is needed. */
+function getStorageModule(): MultiShareModule {
+  if (
+    !multiShareModule?.saveFile ||
+    !multiShareModule.listFiles ||
+    !multiShareModule.deleteFile ||
+    !multiShareModule.shareAsync ||
+    !multiShareModule.shareFileAsync
+  ) {
+    throw new Error(
+      'Shared file storage is unavailable. Rebuild and reinstall the Android app to enable Documents/PDFToolkit.',
+    );
+  }
+  return multiShareModule;
+}
+
+/** Lists shared outputs and legacy private outputs, newest first. */
 export async function listSavedFiles(): Promise<SavedFile[]> {
+  if (Platform.OS === 'android') {
+    const sharedFiles = (await getStorageModule().listFiles()).filter((file) =>
+      /\.(pdf|png|jpe?g)$/i.test(file.name),
+    );
+    return [...sharedFiles, ...listPrivateFiles()].sort(
+      (left, right) => right.modifiedMs - left.modifiedMs,
+    );
+  }
+
+  return listPrivateFiles();
+}
+
+/** Lists legacy app-private files so existing exports remain available. */
+function listPrivateFiles(): SavedFile[] {
   const directories = [
     new Directory(Paths.document, 'merged'),
     new Directory(Paths.document, 'images'),
@@ -154,6 +284,11 @@ export async function listSavedFiles(): Promise<SavedFile[]> {
 
 /** Removes a saved file; deleting an already-missing file is harmless. */
 export async function deleteSavedFile(uri: string): Promise<void> {
+  if (uri.startsWith(CONTENT_URI_PREFIX)) {
+    await getStorageModule().deleteFile(uri);
+    return;
+  }
+
   const file = new File(uri);
   if (!file.exists) return;
 
@@ -166,6 +301,24 @@ export async function deleteSavedFile(uri: string): Promise<void> {
 
 /** Opens a saved PDF in an installed viewer, falling back to the share sheet. */
 export async function openSavedFile(uri: string): Promise<void> {
+  if (uri.startsWith(CONTENT_URI_PREFIX)) {
+    const file = new File(uri);
+    if (!file.name.toLowerCase().endsWith('.pdf')) {
+      throw new Error('Only PDF files can be opened in the PDF viewer.');
+    }
+    if (!file.exists) throw new Error('File not found');
+    try {
+      await IntentLauncher.startActivityAsync('android.intent.action.VIEW', {
+        data: uri,
+        flags: 1,
+        type: 'application/pdf',
+      });
+    } catch {
+      await shareSavedFile(uri);
+    }
+    return;
+  }
+
   const file = new File(uri);
   if (!file.exists) throw new Error('File not found');
   if (file.extension.toLowerCase() !== '.pdf') {
@@ -186,6 +339,13 @@ export async function openSavedFile(uri: string): Promise<void> {
 
 /** Opens the system share sheet for a saved PDF or image. */
 export async function shareSavedFile(uri: string): Promise<void> {
+  if (uri.startsWith(CONTENT_URI_PREFIX)) {
+    const file = new File(uri);
+    if (!file.exists) throw new Error('File not found');
+    await getStorageModule().shareFileAsync(uri, mimeTypeFromName(file.name));
+    return;
+  }
+
   const file = new File(uri);
   if (!file.exists) throw new Error('File not found');
   const mimeType = mimeTypeFromName(file.name);
@@ -213,9 +373,13 @@ export async function shareSavedFiles(uris: string[]): Promise<void> {
   }
 
   const contentUris = await Promise.all(
-    uris.map((uri) => FileSystem.getContentUriAsync(uri)),
+    uris.map((uri) =>
+      uri.startsWith(CONTENT_URI_PREFIX)
+        ? Promise.resolve(uri)
+        : FileSystem.getContentUriAsync(uri),
+    ),
   );
-  if (!multiShareModule) {
+  if (!multiShareModule?.shareAsync) {
     throw new Error('Multi-file sharing is unavailable. Rebuild the Android app.');
   }
   await multiShareModule.shareAsync(contentUris);
