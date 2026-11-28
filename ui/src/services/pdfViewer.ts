@@ -224,7 +224,7 @@ export async function buildPdfThumbnailHtml(
 }
 
 /** Loads bundled PDF.js and worker sources from local app assets. */
-async function loadPdfJsSources(): Promise<{
+export async function loadPdfJsSources(): Promise<{
   pdfjsSource: string;
   workerSource: string;
 }> {
@@ -374,7 +374,7 @@ function buildViewerHtml(
 }
 
 /** Exposes selected module exports while keeping each bundle's variables isolated. */
-function exposeModuleExports(
+export function exposeModuleExports(
   source: string,
   globalName: string,
   requestedExports: string[],

@@ -1,0 +1,347 @@
+import { useEffect } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { ActionButton } from '../components/ActionButton';
+import { PdfImageRenderer } from '../components/PdfImageRenderer';
+import type { ImageFormat } from '../components/PdfImageRenderer';
+import { usePdfToImage } from '../hooks/usePdfToImage';
+
+interface PdfToImagePanelProps {
+  onViewFiles: () => void;
+  onBusyChange: (isBusy: boolean) => void;
+}
+
+/** Provides page selection and sequential PNG/JPG export for one local PDF. */
+export function PdfToImagePanel({
+  onViewFiles,
+  onBusyChange,
+}: PdfToImagePanelProps) {
+  const image = usePdfToImage();
+
+  useEffect(() => {
+    onBusyChange(image.isExporting);
+  }, [image.isExporting, onBusyChange]);
+
+  return (
+    <View style={styles.container}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Text style={styles.title}>PDF to Image</Text>
+        <Text style={styles.description}>
+          Export every page or choose individual pages and ranges. Images are
+          saved privately on this device.
+        </Text>
+
+        <ActionButton
+          title={
+            image.isPicking
+              ? 'Choosing PDF…'
+              : image.file
+                ? 'Choose another PDF'
+                : 'Choose a PDF'
+          }
+          onPress={() => void image.choosePdf()}
+          disabled={image.isPicking || image.isExporting}
+          secondary
+        />
+
+        {image.file ? (
+          <View style={styles.fileCard}>
+            <MaterialCommunityIcons
+              name="file-pdf-box"
+              size={30}
+              color="#DC2626"
+            />
+            <View style={styles.fileDetails}>
+              <Text numberOfLines={1} style={styles.fileName}>
+                {image.file.name}
+              </Text>
+              <Text style={styles.fileMeta}>
+                {image.pageCount > 0
+                  ? `${image.pageCount} pages`
+                  : 'Reading PDF…'}
+                {' · '}
+                {formatSize(image.file.sizeBytes)}
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Remove selected PDF"
+              disabled={image.isPicking || image.isLoading || image.isExporting}
+              onPress={image.reset}
+              style={styles.removeButton}
+            >
+              <MaterialCommunityIcons name="close" size={22} color="#596579" />
+            </Pressable>
+          </View>
+        ) : null}
+
+        {image.isLoading ? (
+          <View style={styles.progress}>
+            <ActivityIndicator color="#2457D6" />
+            <Text style={styles.progressText}>Reading PDF pages…</Text>
+          </View>
+        ) : null}
+
+        {image.file && image.pageCount > 0 ? (
+          <>
+            <View style={styles.selectionHeader}>
+              <Text style={styles.sectionTitle}>Select pages</Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={image.toggleAllPages}
+                disabled={image.isExporting}
+                style={styles.textButton}
+              >
+                <Text style={styles.textButtonLabel}>
+                  {image.selectedPages.length === image.pageCount
+                    ? 'Clear all'
+                    : 'Select all'}
+                </Text>
+              </Pressable>
+            </View>
+            <Text style={styles.helpText}>
+              Enter page numbers or ranges, such as 1, 3-5.
+            </Text>
+            <View style={styles.rangeRow}>
+              <TextInput
+                accessibilityLabel="Image export page numbers and ranges"
+                value={image.rangeInput}
+                onChangeText={image.updateRangeInput}
+                placeholder="1, 3-5"
+                placeholderTextColor="#8792A5"
+                keyboardType="numbers-and-punctuation"
+                returnKeyType="done"
+                onSubmitEditing={image.addPages}
+                editable={!image.isExporting}
+                style={styles.rangeInput}
+              />
+              <View style={styles.rangeButton}>
+                <ActionButton
+                  title="Add pages"
+                  onPress={image.addPages}
+                  disabled={!image.isReady || image.isExporting}
+                  secondary
+                />
+              </View>
+            </View>
+            {image.rangeError ? (
+              <Text accessibilityRole="alert" style={styles.error}>
+                {image.rangeError}
+              </Text>
+            ) : null}
+            <Text style={styles.selectionCount}>
+              {image.selectedPages.length} of {image.pageCount} pages selected
+            </Text>
+
+            <Text style={[styles.sectionTitle, styles.formatTitle]}>
+              Image format
+            </Text>
+            <View style={styles.formatRow}>
+              {(['png', 'jpg'] as const).map((format: ImageFormat) => (
+                <Pressable
+                  key={format}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: image.format === format }}
+                  onPress={() => image.updateFormat(format)}
+                  disabled={image.isExporting}
+                  style={[
+                    styles.formatButton,
+                    image.format === format && styles.activeFormatButton,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.formatLabel,
+                      image.format === format && styles.activeFormatLabel,
+                    ]}
+                  >
+                    {format.toUpperCase()}
+                  </Text>
+                  <Text style={styles.formatHint}>
+                    {format === 'png' ? 'Lossless' : 'Smaller files'}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+
+            {image.error ? (
+              <Text accessibilityRole="alert" style={styles.error}>
+                {image.error}
+              </Text>
+            ) : null}
+            {image.savedFiles.length > 0 && !image.isExporting ? (
+              <View style={styles.saved}>
+                <Text style={styles.success}>
+                  Saved {image.savedFiles.length}{' '}
+                  {image.savedFiles.length === 1 ? 'image' : 'images'} to My
+                  Files
+                </Text>
+                <View style={styles.savedActions}>
+                  <View style={styles.savedAction}>
+                    <ActionButton title="View My Files" onPress={onViewFiles} />
+                  </View>
+                  <View style={styles.savedAction}>
+                    <ActionButton
+                      title="Convert another"
+                      onPress={image.reset}
+                      disabled={image.isExporting}
+                      secondary
+                    />
+                  </View>
+                </View>
+              </View>
+            ) : null}
+            <View style={styles.exportButton}>
+              <ActionButton
+                title={
+                  image.isExporting
+                    ? `Saving image ${image.exportProgress.done}/${image.exportProgress.total}…`
+                    : `Export ${image.selectedPages.length} ${image.format.toUpperCase()} images`
+                }
+                onPress={() => void image.exportSelection()}
+                disabled={
+                  !image.isReady ||
+                  image.isExporting ||
+                  Boolean(image.rangeError) ||
+                  image.selectedPages.length === 0
+                }
+              />
+            </View>
+            {image.isExporting ? (
+              <View style={styles.progress}>
+                <ActivityIndicator color="#2457D6" />
+                <Text style={styles.progressText}>
+                  Rendering one page at a time…
+                </Text>
+              </View>
+            ) : null}
+          </>
+        ) : null}
+        {image.error && image.pageCount === 0 ? (
+          <Text accessibilityRole="alert" style={styles.error}>
+            {image.error}
+          </Text>
+        ) : null}
+      </ScrollView>
+
+      {image.html ? (
+        <PdfImageRenderer
+          ref={image.rendererRef}
+          html={image.html}
+          onDocumentLoaded={image.setPageCount}
+          onError={image.reportError}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+function formatSize(bytes: number): string {
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  scroll: { flex: 1 },
+  content: { padding: 20, paddingBottom: 36 },
+  title: { color: '#17233B', fontSize: 28, fontWeight: '800', marginBottom: 8 },
+  description: {
+    color: '#596579',
+    fontSize: 15,
+    lineHeight: 22,
+    marginBottom: 16,
+  },
+  fileCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 12,
+    marginTop: 16,
+  },
+  fileDetails: { flex: 1, marginLeft: 10 },
+  fileName: { color: '#17233B', fontSize: 14, fontWeight: '700' },
+  fileMeta: { color: '#687385', fontSize: 12, marginTop: 4 },
+  removeButton: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  selectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 20,
+  },
+  sectionTitle: { color: '#17233B', fontSize: 17, fontWeight: '700' },
+  textButton: { paddingHorizontal: 6, paddingVertical: 5 },
+  textButtonLabel: { color: '#2457D6', fontSize: 13, fontWeight: '600' },
+  helpText: { color: '#596579', fontSize: 13, lineHeight: 19, marginTop: 5 },
+  rangeRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  rangeInput: {
+    flex: 1,
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: '#DDE2EA',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    color: '#17233B',
+    backgroundColor: '#FFFFFF',
+  },
+  rangeButton: { width: 112 },
+  selectionCount: { color: '#687385', fontSize: 13, marginTop: 10 },
+  formatTitle: { marginTop: 22 },
+  formatRow: { flexDirection: 'row', gap: 10, marginTop: 10 },
+  formatButton: {
+    flex: 1,
+    minHeight: 62,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#DDE2EA',
+  },
+  activeFormatButton: { borderColor: '#2457D6', backgroundColor: '#E8EEFF' },
+  formatLabel: { color: '#596579', fontSize: 14, fontWeight: '700' },
+  activeFormatLabel: { color: '#1C3F9B' },
+  formatHint: { color: '#687385', fontSize: 11, marginTop: 3 },
+  error: {
+    color: '#9B1C15',
+    backgroundColor: '#FCE8E6',
+    borderRadius: 10,
+    padding: 12,
+    marginTop: 12,
+  },
+  progress: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 14,
+  },
+  progressText: { color: '#596579', fontSize: 13 },
+  saved: {
+    backgroundColor: '#E9F4ED',
+    borderRadius: 12,
+    padding: 14,
+    marginTop: 16,
+  },
+  success: { color: '#205C38', fontSize: 16, fontWeight: '700' },
+  savedActions: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  savedAction: { flex: 1 },
+  exportButton: { marginTop: 18 },
+});

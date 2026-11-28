@@ -55,9 +55,9 @@ Anything else → **ask first**.
 | 1.5 | Auto-save merged PDFs + in-app file browser with tap-to-open and long-press share/delete | ✅ complete |
 | 1.6 | In-app PDF viewer (WebView + bundled PDF.js) | ✅ complete |
 | 2 | Split PDF (thumbnail grid, page/range selection, preview, export) | 🟡 implemented; Android device verification pending |
-| 3 | PDF → Image (per-page PNG/JPG export) | ⬜ |
-| 4 | Image → PDF | ⬜ |
-| 5 | Home screen grid + recent-files history (local JSON or SQLite) | ⬜ |
+| 3 | PDF → Image (per-page PNG/JPG export) | 🟡 implemented; Android device verification pending |
+| 4 | Image → PDF (multiple images, one per A4 page; fit whole image with white margins) | ⬜ |
+| 5 | Home screen grid with Merge, Split, PDF → Image, and Image → PDF shortcuts; no recent-files section | ⬜ |
 | 6 | Compress PDF (re-rasterize at target DPI → rebuild with pdf-lib) | ⬜ |
 | 7 | Monetization — RevenueCat (Pro + Daily Pass), AdMob banner | ⬜ |
 | 8 | Tier-2 Pro tools — OCR (ML Kit), signature, watermark, page numbers | ⬜ |
@@ -154,6 +154,42 @@ library). Deferred until after Sprint 3.
   larger documents may be slow or hit memory limits on low-memory devices.
 - Android WebView rendering and document-picker URI behavior still require
   verification on a real device.
+
+### Sprint 3 implementation notes
+
+- PDF → Image is available as a mode on the existing Merge tab, after Split.
+- Select all pages or enter individual page numbers and inclusive ranges such as
+  `1, 3-5`.
+- Export PNG or JPG at a fixed 0.9 JPEG quality. PDF.js renders and saves one
+  page at a time; each image is stored privately and listed in My Files.
+- Images can be shared individually from My Files. Multi-file sharing remains
+  limited to PDFs.
+- No dependencies or Android permissions were added.
+
+#### Sprint 3 Android acceptance checklist
+
+1. Pick a multi-page PDF and confirm its page count is shown.
+2. Select all pages and confirm the selected count matches the PDF.
+3. Enter non-adjacent pages and a range (for example `1, 3-5`); confirm the
+   expected unique page count.
+4. Try page `0`, a reversed range, malformed syntax, and a page beyond the
+   document; confirm each is rejected.
+5. Export as PNG; confirm the saved image count and page order match selection.
+6. Repeat as JPG and confirm the exported images open and share from My Files.
+7. Cancel the picker and try password-protected or damaged PDFs; confirm errors
+   are clear and cancellation does not discard the current selection.
+8. Test a larger PDF near the 50 MB limit; confirm page-by-page progress and a
+   useful error if the device runs out of memory or storage.
+9. Verify image output remains available after leaving and reopening the tool.
+
+#### Sprint 3 known risks
+
+- PDF.js still holds the input PDF in WebView memory. Export is sequential, but
+  rendering a very large or unusually sized page can exceed available memory.
+- Large Base64 image messages cross the WebView bridge and may be slow on
+  low-memory Android devices.
+- Android WebView rendering, private image storage, and image-sharing behavior
+  require verification on a real device.
 
 ---
 

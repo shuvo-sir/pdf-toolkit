@@ -15,6 +15,7 @@ import {
   deleteSavedFile,
   listSavedFiles,
   openSavedFile,
+  shareSavedFile,
   shareSavedFiles,
   type SavedFile,
 } from '../services/localFiles';
@@ -69,6 +70,9 @@ export function FilesScreen({
   };
 
   const selectedFiles = files.filter((file) => selectedUris.includes(file.uri));
+  const canShareSelected =
+    selectedFiles.length <= 1 ||
+    selectedFiles.every((file) => file.mimeType === 'application/pdf');
   const totalBytes = files.reduce((total, file) => total + file.sizeBytes, 0);
 
   const shareSelected = async () => {
@@ -84,10 +88,14 @@ export function FilesScreen({
     const file = selectedFiles[0];
     if (!file || selectedFiles.length !== 1) return;
     try {
-      await openSavedFile(file.uri);
+      if (file.mimeType === 'application/pdf') {
+        await openSavedFile(file.uri);
+      } else {
+        await shareSavedFile(file.uri);
+      }
       setSelectedUris([]);
     } catch (reason) {
-      showFileError(reason, 'open PDF');
+      showFileError(reason, file.mimeType === 'application/pdf' ? 'open PDF' : 'share image');
     }
   };
 
@@ -96,7 +104,7 @@ export function FilesScreen({
     if (filesToDelete.length === 0) return;
 
     Alert.alert(
-      `Delete ${filesToDelete.length} ${filesToDelete.length === 1 ? 'PDF' : 'PDFs'}?`,
+      `Delete ${filesToDelete.length} ${filesToDelete.length === 1 ? 'file' : 'files'}?`,
       filesToDelete.map((file) => file.name).join('\n'),
       [
         { text: 'Cancel', style: 'cancel' },
@@ -118,7 +126,7 @@ export function FilesScreen({
                 await refreshFiles();
                 if (failedFiles.length > 0) {
                   Alert.alert(
-                    'Could not delete some PDFs',
+                    'Could not delete some files',
                     failedFiles.map((file) => file.name).join('\n'),
                   );
                 }
@@ -177,17 +185,26 @@ export function FilesScreen({
               onPress={() => void openSelected()}
             >
               <MaterialCommunityIcons
-                name="open-in-new"
+                name={
+                  selectedFiles[0].mimeType === 'application/pdf'
+                    ? 'open-in-new'
+                    : 'share-variant'
+                }
                 size={22}
                 color="#2457D6"
               />
-              <Text style={styles.actionLabel}>Open in another app</Text>
+              <Text style={styles.actionLabel}>
+                {selectedFiles[0].mimeType === 'application/pdf'
+                  ? 'Open in another app'
+                  : 'Share image'}
+              </Text>
             </Pressable>
           ) : null}
           <View style={styles.actionRow}>
             <Pressable
               accessibilityRole="button"
               style={styles.actionButton}
+              disabled={!canShareSelected}
               onPress={() => void shareSelected()}
             >
               <MaterialCommunityIcons
@@ -195,7 +212,9 @@ export function FilesScreen({
                 size={22}
                 color="#2457D6"
               />
-              <Text style={styles.actionLabel}>Share</Text>
+              <Text style={[styles.actionLabel, !canShareSelected && styles.disabledLabel]}>
+                {canShareSelected ? 'Share' : 'Share one image at a time'}
+              </Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
@@ -224,7 +243,7 @@ export function FilesScreen({
             color="#8792A5"
           />
           <Text style={styles.emptyText}>
-            No PDFs yet. Merge or split a PDF on the Merge tab.
+            No files yet. Merge or split a PDF, or export PDF pages as images.
           </Text>
         </View>
       ) : (
@@ -247,7 +266,9 @@ export function FilesScreen({
                   ? selectedUris.includes(item.uri)
                     ? `Deselect ${item.name}`
                     : `Select ${item.name}`
-                  : `Open ${item.name}`
+                  : item.mimeType === 'application/pdf'
+                    ? `Open ${item.name}`
+                    : `Share ${item.name}`
               }
               accessibilityState={{ selected: selectedUris.includes(item.uri) }}
               onPress={() => {
@@ -255,10 +276,16 @@ export function FilesScreen({
                   toggleSelection(item);
                   return;
                 }
-                navigation.navigate('PdfViewer', {
-                  uri: item.uri,
-                  name: item.name,
-                });
+                if (item.mimeType === 'application/pdf') {
+                  navigation.navigate('PdfViewer', {
+                    uri: item.uri,
+                    name: item.name,
+                  });
+                } else {
+                  void shareSavedFile(item.uri).catch((reason: unknown) =>
+                    showFileError(reason, 'share image'),
+                  );
+                }
               }}
               onLongPress={() => toggleSelection(item)}
               style={({ pressed }) => [
@@ -281,9 +308,13 @@ export function FilesScreen({
                 />
               ) : (
                 <MaterialCommunityIcons
-                  name="file-pdf-box"
+                  name={
+                    item.mimeType === 'application/pdf'
+                      ? 'file-pdf-box'
+                      : 'file-image-outline'
+                  }
                   size={38}
-                  color="#DC2626"
+                  color={item.mimeType === 'application/pdf' ? '#DC2626' : '#2457D6'}
                 />
               )}
               <View style={styles.fileDetails}>
@@ -373,5 +404,6 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   actionLabel: { color: '#2457D6', fontSize: 13, fontWeight: '700' },
+  disabledLabel: { color: '#8792A5' },
   deleteLabel: { color: '#DC2626' },
 });

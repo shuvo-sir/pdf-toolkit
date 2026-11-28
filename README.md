@@ -1,8 +1,8 @@
 # PDF Toolkit
 
-An offline-first Android PDF toolkit. Merge PDFs and split selected pages from a
-local PDF, then find the resulting files in My Files. Documents are processed
-on-device and are never uploaded.
+An offline-first Android PDF toolkit. Merge PDFs, split selected pages, and
+export PDF pages as PNG or JPG images. Find generated files in My Files.
+Documents are processed on-device and are never uploaded.
 
 ## Requirements
 
@@ -38,6 +38,13 @@ select pages from the thumbnail grid or enter comma-separated pages and
 inclusive ranges such as `1, 3-5`. Preview the selected pages, then export them
 as a new PDF saved privately in My Files. Password-protected and damaged PDFs
 show an error instead of producing an incomplete output.
+
+## Export PDF pages as images
+
+Open **PDF → Image** on the Merge tab and choose a PDF up to 50 MB. Select all
+pages or enter individual page numbers and ranges such as `1, 3-5`, choose PNG
+or JPG, and export. Pages are rendered and saved one at a time; the images stay
+in app-private storage and can be shared individually from My Files.
 
 ## Checks
 
