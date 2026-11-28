@@ -19,6 +19,7 @@ export function useSplitPdf() {
   const [selectedPages, setSelectedPages] = useState<number[]>([]);
   const [rangeInput, setRangeInput] = useState('');
   const [rangeError, setRangeError] = useState<string | null>(null);
+  const [rangeFeedback, setRangeFeedback] = useState<string | null>(null);
   const [isPicking, setIsPicking] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [thumbnailProgress, setThumbnailProgress] = useState({ done: 0, total: 0 });
@@ -44,6 +45,7 @@ export function useSplitPdf() {
       setPageCount(0);
       setRangeInput('');
       setRangeError(null);
+      setRangeFeedback(null);
       setThumbnailProgress({ done: 0, total: 0 });
       setViewerReady(false);
       setPreviewing(false);
@@ -61,18 +63,33 @@ export function useSplitPdf() {
   /** Adds validated page numbers and ranges to the current page selection. */
   function addRange(): void {
     if (!rangeInput.trim()) {
-      setRangeError(null);
+      setRangeError('Enter page numbers or ranges, such as 1, 3-5.');
+      setRangeFeedback(null);
       return;
     }
     try {
       const pages = parsePageRanges(rangeInput, pageCount);
-      setSelectedPages((current) =>
-        [...new Set([...current, ...pages])].sort((a, b) => a - b),
+      const newPages = pages.filter((page) => !selectedPages.includes(page));
+      setSelectedPages(
+        [...new Set([...selectedPages, ...pages])].sort((a, b) => a - b),
       );
       setRangeError(null);
+      setRangeFeedback(
+        newPages.length === 0
+          ? 'Those pages are already selected.'
+          : `Added ${newPages.length} ${newPages.length === 1 ? 'page' : 'pages'} to the selection.`,
+      );
     } catch (reason) {
       setRangeError(toUserMessage(reason));
+      setRangeFeedback(null);
     }
+  }
+
+  /** Clears range feedback while the user edits the range expression. */
+  function updateRangeInput(value: string): void {
+    setRangeInput(value);
+    setRangeError(null);
+    setRangeFeedback(null);
   }
 
   /** Toggles a page selected from the thumbnail grid. */
@@ -82,6 +99,7 @@ export function useSplitPdf() {
         ? current.filter((value) => value !== page)
         : [...current, page].sort((left, right) => left - right),
     );
+    setRangeFeedback(null);
     setSavedFile(null);
   }
 
@@ -90,6 +108,7 @@ export function useSplitPdf() {
     setSelectedPages([]);
     setRangeInput('');
     setRangeError(null);
+    setRangeFeedback(null);
     setSavedFile(null);
   }
 
@@ -123,6 +142,7 @@ export function useSplitPdf() {
     setSelectedPages([]);
     setRangeInput('');
     setRangeError(null);
+    setRangeFeedback(null);
     setIsLoading(false);
     setThumbnailProgress({ done: 0, total: 0 });
     setPreviewing(false);
@@ -171,6 +191,7 @@ export function useSplitPdf() {
     selectedPages,
     rangeInput,
     rangeError,
+    rangeFeedback,
     isPicking,
     isLoading,
     thumbnailProgress,
@@ -189,7 +210,7 @@ export function useSplitPdf() {
     reset,
     reportPreviewError,
     reportThumbnailError,
-    setRangeInput,
+    setRangeInput: updateRangeInput,
     setPageCount,
     setThumbnailProgress,
     setPreviewProgress,

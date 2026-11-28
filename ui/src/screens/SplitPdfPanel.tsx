@@ -99,6 +99,14 @@ export function SplitPdfPanel({ onViewFiles }: SplitPdfPanelProps) {
                   />
                 </View>
               </View>
+              {split.rangeFeedback ? (
+                <Text
+                  accessibilityLiveRegion="polite"
+                  style={styles.rangeFeedback}
+                >
+                  {split.rangeFeedback}
+                </Text>
+              ) : null}
               {split.rangeError ? (
                 <Text accessibilityRole="alert" style={styles.error}>
                   {split.rangeError}
@@ -270,6 +278,12 @@ const styles = StyleSheet.create({
   rangeSection: { marginTop: 20 },
   sectionTitle: { color: '#17233B', fontSize: 17, fontWeight: '700' },
   helpText: { color: '#596579', fontSize: 13, lineHeight: 19, marginTop: 5 },
+  rangeFeedback: {
+    color: '#205C38',
+    fontSize: 13,
+    fontWeight: '600',
+    marginTop: 8,
+  },
   rangeRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
   rangeInput: {
     flex: 1,
