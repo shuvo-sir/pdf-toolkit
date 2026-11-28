@@ -10,8 +10,7 @@ import {
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ActionButton } from '../components/ActionButton';
-import { PdfImageRenderer } from '../components/PdfImageRenderer';
-import type { ImageFormat } from '../components/PdfImageRenderer';
+import { PdfPageGrid, type ImageFormat } from '../components/PdfPageGrid';
 import { usePdfToImage } from '../hooks/usePdfToImage';
 
 interface PdfToImagePanelProps {
@@ -94,138 +93,230 @@ export function PdfToImagePanel({
           </View>
         ) : null}
 
-        {image.file && image.pageCount > 0 ? (
+        {image.file ? (
           <>
-            <View style={styles.selectionHeader}>
-              <Text style={styles.sectionTitle}>Select pages</Text>
-              <Pressable
-                accessibilityRole="button"
-                onPress={image.toggleAllPages}
-                disabled={image.isExporting}
-                style={styles.textButton}
-              >
-                <Text style={styles.textButtonLabel}>
-                  {image.selectedPages.length === image.pageCount
-                    ? 'Clear all'
-                    : 'Select all'}
-                </Text>
-              </Pressable>
-            </View>
-            <Text style={styles.helpText}>
-              Enter page numbers or ranges, such as 1, 3-5.
-            </Text>
-            <View style={styles.rangeRow}>
-              <TextInput
-                accessibilityLabel="Image export page numbers and ranges"
-                value={image.rangeInput}
-                onChangeText={image.updateRangeInput}
-                placeholder="1, 3-5"
-                placeholderTextColor="#8792A5"
-                keyboardType="numbers-and-punctuation"
-                returnKeyType="done"
-                onSubmitEditing={image.addPages}
-                editable={!image.isExporting}
-                style={styles.rangeInput}
-              />
-              <View style={styles.rangeButton}>
-                <ActionButton
-                  title="Add pages"
-                  onPress={image.addPages}
-                  disabled={!image.isReady || image.isExporting}
-                  secondary
-                />
-              </View>
-            </View>
-            {image.rangeError ? (
-              <Text accessibilityRole="alert" style={styles.error}>
-                {image.rangeError}
-              </Text>
-            ) : null}
-            <Text style={styles.selectionCount}>
-              {image.selectedPages.length} of {image.pageCount} pages selected
-            </Text>
-
-            <Text style={[styles.sectionTitle, styles.formatTitle]}>
-              Image format
-            </Text>
-            <View style={styles.formatRow}>
-              {(['png', 'jpg'] as const).map((format: ImageFormat) => (
-                <Pressable
-                  key={format}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: image.format === format }}
-                  onPress={() => image.updateFormat(format)}
-                  disabled={image.isExporting}
-                  style={[
-                    styles.formatButton,
-                    image.format === format && styles.activeFormatButton,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.formatLabel,
-                      image.format === format && styles.activeFormatLabel,
-                    ]}
+            {image.pageCount > 0 ? (
+              <>
+                <View style={styles.selectionHeader}>
+                  <Text style={styles.sectionTitle}>Select pages</Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={image.toggleAllPages}
+                    disabled={!image.isReady || image.isExporting}
+                    style={styles.textButton}
                   >
-                    {format.toUpperCase()}
-                  </Text>
-                  <Text style={styles.formatHint}>
-                    {format === 'png' ? 'Lossless' : 'Smaller files'}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-
-            {image.error ? (
-              <Text accessibilityRole="alert" style={styles.error}>
-                {image.error}
-              </Text>
-            ) : null}
-            {image.savedFiles.length > 0 && !image.isExporting ? (
-              <View style={styles.saved}>
-                <Text style={styles.success}>
-                  Saved {image.savedFiles.length}{' '}
-                  {image.savedFiles.length === 1 ? 'image' : 'images'} to My
-                  Files
-                </Text>
-                <View style={styles.savedActions}>
-                  <View style={styles.savedAction}>
-                    <ActionButton title="View My Files" onPress={onViewFiles} />
-                  </View>
-                  <View style={styles.savedAction}>
-                    <ActionButton
-                      title="Convert another"
-                      onPress={image.reset}
+                    <Text style={styles.textButtonLabel}>
+                      {image.selectedPages.length === image.pageCount
+                        ? 'Clear all'
+                        : 'Select all'}
+                    </Text>
+                  </Pressable>
+                  {image.selectedPages.length > 0 ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={image.clearSelection}
                       disabled={image.isExporting}
+                      style={styles.textButton}
+                    >
+                      <Text style={styles.textButtonLabel}>Clear selection</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+                <Text style={styles.helpText}>
+                  Tap page thumbnails or enter pages and ranges, such as 1, 3-5.
+                </Text>
+                <View style={styles.rangeRow}>
+                  <TextInput
+                    accessibilityLabel="Image export page numbers and ranges"
+                    value={image.rangeInput}
+                    onChangeText={image.updateRangeInput}
+                    placeholder="1, 3-5"
+                    placeholderTextColor="#8792A5"
+                    keyboardType="numbers-and-punctuation"
+                    returnKeyType="done"
+                    onSubmitEditing={image.addPages}
+                    editable={!image.isExporting}
+                    style={styles.rangeInput}
+                  />
+                  <View style={styles.rangeButton}>
+                    <ActionButton
+                      title="Add pages"
+                      onPress={image.addPages}
+                      disabled={!image.isReady || image.isExporting}
                       secondary
                     />
                   </View>
                 </View>
-              </View>
-            ) : null}
-            <View style={styles.exportButton}>
-              <ActionButton
-                title={
-                  image.isExporting
-                    ? `Saving image ${image.exportProgress.done}/${image.exportProgress.total}…`
-                    : `Export ${image.selectedPages.length} ${image.format.toUpperCase()} images`
-                }
-                onPress={() => void image.exportSelection()}
-                disabled={
-                  !image.isReady ||
-                  image.isExporting ||
-                  Boolean(image.rangeError) ||
-                  image.selectedPages.length === 0
-                }
-              />
-            </View>
-            {image.isExporting ? (
-              <View style={styles.progress}>
-                <ActivityIndicator color="#2457D6" />
-                <Text style={styles.progressText}>
-                  Rendering one page at a time…
+                {image.rangeError ? (
+                  <Text accessibilityRole="alert" style={styles.error}>
+                    {image.rangeError}
+                  </Text>
+                ) : null}
+                <Text style={styles.selectionCount}>
+                  {image.selectedPages.length} of {image.pageCount} pages selected
                 </Text>
-              </View>
+                <View style={styles.previewButton}>
+                  <ActionButton
+                    title={
+                      image.previewing
+                        ? 'Back to pages'
+                        : 'Preview selected pages'
+                    }
+                    onPress={() => {
+                      image.setPreviewProgress({
+                        done: 0,
+                        total: image.selectedPages.length,
+                      });
+                      image.setPreviewing(!image.previewing);
+                    }}
+                    disabled={
+                      image.selectedPages.length === 0 ||
+                      image.isLoading ||
+                      !image.isReady
+                    }
+                    secondary
+                  />
+                </View>
+              </>
+            ) : null}
+            {image.html ? (
+              <PdfPageGrid
+                ref={image.rendererRef}
+                html={image.html}
+                selectedPages={image.selectedPages}
+                previewing={image.previewing}
+                onTogglePage={image.togglePage}
+                onDocumentLoaded={image.setPageCount}
+                onThumbnailProgress={(done, total) => {
+                  image.setThumbnailProgress({ done, total });
+                  if (done >= total) image.setLoading(false);
+                }}
+                onThumbnailError={image.reportThumbnailError}
+                onPreviewProgress={(done, total) =>
+                  image.setPreviewProgress({ done, total })
+                }
+                onReady={() => {
+                  image.setViewerReady(true);
+                  image.setLoading(false);
+                }}
+                onError={image.reportError}
+              />
+            ) : null}
+            {image.pageCount > 0 ? (
+              <>
+                {image.isLoading ? (
+                  <View style={styles.progress}>
+                    <ActivityIndicator color="#2457D6" />
+                    <Text style={styles.progressText}>
+                      Preparing page thumbnails…
+                    </Text>
+                  </View>
+                ) : null}
+                {image.isReady ? (
+                  <Text style={styles.thumbnailStatus}>
+                    {image.thumbnailProgress.done >= image.pageCount
+                      ? `All ${image.pageCount} page thumbnails processed.`
+                      : `${image.thumbnailProgress.done} of ${image.pageCount} thumbnails processed; more load as you scroll.`}
+                  </Text>
+                ) : null}
+                {image.previewing &&
+                image.previewProgress.total > 0 &&
+                image.previewProgress.done < image.previewProgress.total ? (
+                  <View style={styles.progress}>
+                    <ActivityIndicator color="#2457D6" />
+                    <Text style={styles.progressText}>
+                      Preparing preview {image.previewProgress.done} of{' '}
+                      {image.previewProgress.total}…
+                    </Text>
+                  </View>
+                ) : null}
+
+                <Text style={[styles.sectionTitle, styles.formatTitle]}>
+                  Image format
+                </Text>
+                <View style={styles.formatRow}>
+                  {(['png', 'jpg'] as const).map((format: ImageFormat) => (
+                    <Pressable
+                      key={format}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: image.format === format }}
+                      onPress={() => image.updateFormat(format)}
+                      disabled={image.isExporting}
+                      style={[
+                        styles.formatButton,
+                        image.format === format && styles.activeFormatButton,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.formatLabel,
+                          image.format === format && styles.activeFormatLabel,
+                        ]}
+                      >
+                        {format.toUpperCase()}
+                      </Text>
+                      <Text style={styles.formatHint}>
+                        {format === 'png' ? 'Lossless' : 'Smaller files'}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+
+                {image.error ? (
+                  <Text accessibilityRole="alert" style={styles.error}>
+                    {image.error}
+                  </Text>
+                ) : null}
+                {image.savedFiles.length > 0 && !image.isExporting ? (
+                  <View style={styles.saved}>
+                    <Text style={styles.success}>
+                      Saved {image.savedFiles.length}{' '}
+                      {image.savedFiles.length === 1 ? 'image' : 'images'} to My
+                      Files
+                    </Text>
+                    <View style={styles.savedActions}>
+                      <View style={styles.savedAction}>
+                        <ActionButton
+                          title="View My Files"
+                          onPress={onViewFiles}
+                        />
+                      </View>
+                      <View style={styles.savedAction}>
+                        <ActionButton
+                          title="Convert another"
+                          onPress={image.reset}
+                          disabled={image.isExporting}
+                          secondary
+                        />
+                      </View>
+                    </View>
+                  </View>
+                ) : null}
+                <View style={styles.exportButton}>
+                  <ActionButton
+                    title={
+                      image.isExporting
+                        ? `Saving image ${image.exportProgress.done}/${image.exportProgress.total}…`
+                        : `Export ${image.selectedPages.length} ${image.format.toUpperCase()} images`
+                    }
+                    onPress={() => void image.exportSelection()}
+                    disabled={
+                      !image.isReady ||
+                      image.isExporting ||
+                      Boolean(image.rangeError) ||
+                      image.selectedPages.length === 0
+                    }
+                  />
+                </View>
+                {image.isExporting ? (
+                  <View style={styles.progress}>
+                    <ActivityIndicator color="#2457D6" />
+                    <Text style={styles.progressText}>
+                      Rendering one page at a time…
+                    </Text>
+                  </View>
+                ) : null}
+              </>
             ) : null}
           </>
         ) : null}
@@ -236,14 +327,6 @@ export function PdfToImagePanel({
         ) : null}
       </ScrollView>
 
-      {image.html ? (
-        <PdfImageRenderer
-          ref={image.rendererRef}
-          html={image.html}
-          onDocumentLoaded={image.setPageCount}
-          onError={image.reportError}
-        />
-      ) : null}
     </View>
   );
 }
@@ -303,6 +386,13 @@ const styles = StyleSheet.create({
   },
   rangeButton: { width: 112 },
   selectionCount: { color: '#687385', fontSize: 13, marginTop: 10 },
+  previewButton: { marginTop: 12, marginBottom: 12 },
+  thumbnailStatus: {
+    color: '#687385',
+    fontSize: 12,
+    textAlign: 'center',
+    marginTop: 8,
+  },
   formatTitle: { marginTop: 22 },
   formatRow: { flexDirection: 'row', gap: 10, marginTop: 10 },
   formatButton: {

@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PdfInput } from '@pdf-toolkit/shared';
-import {
-  type ImageFormat,
-  type PdfImageRendererHandle,
-} from '../components/PdfImageRenderer';
-import { buildPdfImageExportHtml } from '../services/pdfImageExport';
+import type {
+  ImageFormat,
+  PdfPageGridHandle,
+} from '../components/PdfPageGrid';
 import { pickPdfFile } from '../services/documentPicker';
 import { savePageImage, type SavedFile } from '../services/localFiles';
 import { parsePageRanges, readPdfBase64 } from '../services/pdfSplit';
+import { buildPdfThumbnailHtml } from '../services/pdfViewer';
 
 /** Owns PDF selection, page selection, sequential rendering, and image saves. */
 export function usePdfToImage() {
-  const rendererRef = useRef<PdfImageRendererHandle>(null);
+  const rendererRef = useRef<PdfPageGridHandle>(null);
   const [file, setFile] = useState<PdfInput | null>(null);
   const [html, setHtml] = useState<string | null>(null);
   const [pageCount, setPageCount] = useState(0);
@@ -22,6 +22,15 @@ export function usePdfToImage() {
   const [isPicking, setIsPicking] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isReady, setIsReady] = useState(false);
+  const [thumbnailProgress, setThumbnailProgress] = useState({
+    done: 0,
+    total: 0,
+  });
+  const [previewing, setPreviewing] = useState(false);
+  const [previewProgress, setPreviewProgress] = useState({
+    done: 0,
+    total: 0,
+  });
   const [isExporting, setIsExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState({ done: 0, total: 0 });
   const [error, setError] = useState<string | null>(null);
@@ -51,15 +60,38 @@ export function usePdfToImage() {
       setRangeError(null);
       setSavedFiles([]);
       setIsReady(false);
+      setThumbnailProgress({ done: 0, total: 0 });
+      setPreviewing(false);
+      setPreviewProgress({ done: 0, total: 0 });
       setIsLoading(true);
       const base64 = await readPdfBase64(picked.uri);
-      setHtml(await buildPdfImageExportHtml(base64));
+      setHtml(await buildPdfThumbnailHtml(base64));
     } catch (reason) {
       setError(toUserMessage(reason));
       setIsLoading(false);
     } finally {
       setIsPicking(false);
     }
+  }
+
+  /** Toggles one page selected from the rendered thumbnail grid. */
+  function togglePage(page: number): void {
+    setSelectedPages((current) =>
+      current.includes(page)
+        ? current.filter((value) => value !== page)
+        : [...current, page].sort((left, right) => left - right),
+    );
+    setSavedFiles([]);
+  }
+
+  /** Clears every selected page and page-range entry. */
+  function clearSelection(): void {
+    setSelectedPages([]);
+    setRangeInput('');
+    setRangeError(null);
+    setSavedFiles([]);
+    setPreviewing(false);
+    setPreviewProgress({ done: 0, total: 0 });
   }
 
   /** Adds individual page numbers and inclusive ranges to the selection. */
@@ -130,15 +162,24 @@ export function usePdfToImage() {
     }
   }
 
-  /** Reports PDF.js load and render errors without hiding the failure. */
+  /** Reports fatal PDF.js errors without hiding the failure. */
   function reportError(message: string): void {
     setError(
       /encrypt|password/i.test(message)
         ? 'This PDF is encrypted or password-protected and cannot be converted.'
         : `Could not read this PDF. It may be damaged or unsupported. ${message}`,
     );
+    setHtml(null);
+    setPageCount(0);
     setIsLoading(false);
     setIsReady(false);
+  }
+
+  /** Reports a single thumbnail failure while retaining other pages. */
+  function reportThumbnailError(page: number, message: string): void {
+    setError(
+      `Could not render page ${page}. The PDF may be damaged or unsupported. ${message}`,
+    );
   }
 
   /** Resets the current selection so another PDF can be converted. */
@@ -152,6 +193,9 @@ export function usePdfToImage() {
     setRangeError(null);
     setIsLoading(false);
     setIsReady(false);
+    setThumbnailProgress({ done: 0, total: 0 });
+    setPreviewing(false);
+    setPreviewProgress({ done: 0, total: 0 });
     setError(null);
     setSavedFiles([]);
   }
@@ -168,6 +212,9 @@ export function usePdfToImage() {
     isPicking,
     isLoading,
     isReady,
+    thumbnailProgress,
+    previewing,
+    previewProgress,
     isExporting,
     exportProgress,
     error,
@@ -175,16 +222,25 @@ export function usePdfToImage() {
     choosePdf,
     addPages,
     toggleAllPages,
+    togglePage,
+    clearSelection,
     updateRangeInput,
     updateFormat,
     exportSelection,
     reportError,
+    reportThumbnailError,
     reset,
     setPageCount: (count: number) => {
       setPageCount(count);
-      setIsLoading(false);
-      setIsReady(true);
     },
+    setThumbnailProgress,
+    setPreviewProgress,
+    setPreviewing,
+    setViewerReady: (ready: boolean) => {
+      setIsReady(ready);
+      if (ready) setIsLoading(false);
+    },
+    setLoading: setIsLoading,
   };
 }
 

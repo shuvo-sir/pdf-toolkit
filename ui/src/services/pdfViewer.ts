@@ -137,6 +137,50 @@ export async function buildPdfThumbnailHtml(
         }
         send({ type: 'preview-ready' });
       };
+      window.renderPdfPage = async (pageNumber, format) => {
+        let canvas;
+        let page;
+        try {
+          page = await pdf.getPage(pageNumber);
+          const baseViewport = page.getViewport({ scale: 1 });
+          const scale = Math.min(
+            2,
+            2500 / Math.max(baseViewport.width, baseViewport.height),
+            Math.sqrt(5000000 / (baseViewport.width * baseViewport.height))
+          );
+          const viewport = page.getViewport({ scale });
+          canvas = document.createElement('canvas');
+          canvas.width = Math.ceil(viewport.width);
+          canvas.height = Math.ceil(viewport.height);
+          const canvasContext = canvas.getContext('2d');
+          if (!canvasContext) throw new Error('Could not create an image canvas.');
+          await page.render({
+            canvasContext,
+            viewport,
+            background: '#ffffff'
+          }).promise;
+          const mimeType = format === 'jpg' ? 'image/jpeg' : 'image/png';
+          const dataUrl = canvas.toDataURL(mimeType, 0.9);
+          send({
+            type: 'image',
+            page: pageNumber,
+            format,
+            base64: dataUrl.slice(dataUrl.indexOf(',') + 1)
+          });
+        } catch (error) {
+          send({
+            type: 'render-error',
+            page: pageNumber,
+            message: error && error.message ? error.message : String(error)
+          });
+        } finally {
+          if (canvas) {
+            canvas.width = 0;
+            canvas.height = 0;
+          }
+          if (page) page.cleanup();
+        }
+      };
 
       send({ type: 'document-loaded', pages: pdf.numPages });
       const renderThumbnail = async (pageNumber) => {
@@ -224,7 +268,7 @@ export async function buildPdfThumbnailHtml(
 }
 
 /** Loads bundled PDF.js and worker sources from local app assets. */
-export async function loadPdfJsSources(): Promise<{
+async function loadPdfJsSources(): Promise<{
   pdfjsSource: string;
   workerSource: string;
 }> {
@@ -374,7 +418,7 @@ function buildViewerHtml(
 }
 
 /** Exposes selected module exports while keeping each bundle's variables isolated. */
-export function exposeModuleExports(
+function exposeModuleExports(
   source: string,
   globalName: string,
   requestedExports: string[],

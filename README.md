@@ -42,9 +42,10 @@ show an error instead of producing an incomplete output.
 ## Export PDF pages as images
 
 Open **PDF → Image** on the Merge tab and choose a PDF up to 50 MB. Select all
-pages or enter individual page numbers and ranges such as `1, 3-5`, choose PNG
-or JPG, and export. Pages are rendered and saved one at a time; the images stay
-in app-private storage and can be shared individually from My Files.
+pages from the thumbnail grid, or enter individual page numbers and ranges such
+as `1, 3-5`. Preview the selected pages, choose PNG or JPG, and export. Pages are
+rendered and saved one at a time; the images stay in app-private storage and can
+be shared individually from My Files.
 
 ## Checks
 

@@ -158,10 +158,12 @@ library). Deferred until after Sprint 3.
 ### Sprint 3 implementation notes
 
 - PDF → Image is available as a mode on the existing Merge tab, after Split.
-- Select all pages or enter individual page numbers and inclusive ranges such as
-  `1, 3-5`.
+- Shows the PDF's page thumbnail grid; tap individual pages, select all, or
+  enter page numbers and inclusive ranges such as `1, 3-5`.
+- Preview selected pages in original page order before exporting.
 - Export PNG or JPG at a fixed 0.9 JPEG quality. PDF.js renders and saves one
   page at a time; each image is stored privately and listed in My Files.
+- The thumbnail grid, preview, and image export share one PDF.js WebView.
 - Images can be shared individually from My Files. Multi-file sharing remains
   limited to PDFs.
 - No dependencies or Android permissions were added.
@@ -169,18 +171,21 @@ library). Deferred until after Sprint 3.
 #### Sprint 3 Android acceptance checklist
 
 1. Pick a multi-page PDF and confirm its page count is shown.
-2. Select all pages and confirm the selected count matches the PDF.
-3. Enter non-adjacent pages and a range (for example `1, 3-5`); confirm the
-   expected unique page count.
-4. Try page `0`, a reversed range, malformed syntax, and a page beyond the
+2. Confirm every page appears in the thumbnail grid; tap non-adjacent pages and
+   confirm selection highlights and count update.
+3. Enter a range (for example `1, 3-5`), select all, and clear the selection;
+   confirm counts and highlights match each action.
+4. Preview selected pages and confirm they appear in original page order; return
+   to the grid and change the selection.
+5. Try page `0`, a reversed range, malformed syntax, and a page beyond the
    document; confirm each is rejected.
-5. Export as PNG; confirm the saved image count and page order match selection.
-6. Repeat as JPG and confirm the exported images open and share from My Files.
-7. Cancel the picker and try password-protected or damaged PDFs; confirm errors
+6. Export as PNG; confirm the saved image count and page order match selection.
+7. Repeat as JPG and confirm the exported images open and share from My Files.
+8. Cancel the picker and try password-protected or damaged PDFs; confirm errors
    are clear and cancellation does not discard the current selection.
-8. Test a larger PDF near the 50 MB limit; confirm page-by-page progress and a
+9. Test a larger PDF near the 50 MB limit; confirm page-by-page progress and a
    useful error if the device runs out of memory or storage.
-9. Verify image output remains available after leaving and reopening the tool.
+10. Verify image output remains available after leaving and reopening the tool.
 
 #### Sprint 3 known risks
 
