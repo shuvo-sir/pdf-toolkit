@@ -27,7 +27,13 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-sharing"
-    ]
+      "expo-sharing",
+      "expo-asset"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "5f7f44e2-62f5-4f5e-b42c-3d63a990eb15"
+      }
+    }
   }
 }

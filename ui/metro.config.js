@@ -11,5 +11,6 @@ config.resolver.nodeModulesPaths = [
   path.resolve(workspaceRoot, 'node_modules'),
 ];
 config.resolver.disableHierarchicalLookup = true;
+config.resolver.assetExts = [...config.resolver.assetExts, 'txt'];
 
 module.exports = config;

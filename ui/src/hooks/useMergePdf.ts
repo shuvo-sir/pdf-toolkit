@@ -1,24 +1,22 @@
 import { useState } from 'react';
-import type { ExportResult, PdfInput } from '@pdf-toolkit/shared';
+import type { PdfInput } from '@pdf-toolkit/shared';
 import { pickPdfFiles } from '../services/documentPicker';
 import { PdfMergeError, mergePdfFiles } from '../services/pdfMerge';
-import { PdfExportError, saveMergedPdf } from '../services/safSave';
+import { saveMergedBytes, type SavedFile } from '../services/localFiles';
 
-/**
- * Owns selection, ordering, merge progress, and export feedback for the merge UI.
- */
+/** Owns selection, ordering, merge progress, and private-save feedback. */
 export function useMergePdf() {
   const [files, setFiles] = useState<PdfInput[]>([]);
   const [isPicking, setIsPicking] = useState(false);
   const [isMerging, setIsMerging] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [exportResult, setExportResult] = useState<ExportResult | null>(null);
+  const [savedFile, setSavedFile] = useState<SavedFile | null>(null);
 
   /** Picks PDFs and retains the current list if the system picker is cancelled. */
   async function addFiles(): Promise<void> {
     setIsPicking(true);
     setError(null);
-    setExportResult(null);
+    setSavedFile(null);
     try {
       const updatedFiles = await pickPdfFiles(files);
       if (updatedFiles) setFiles(updatedFiles);
@@ -54,22 +52,29 @@ export function useMergePdf() {
   function removeFile(fileId: string): void {
     setFiles((currentFiles) => currentFiles.filter((file) => file.id !== fileId));
     setError(null);
-    setExportResult(null);
+    setSavedFile(null);
   }
 
-  /** Merges the current order and saves through SAF with a cancellation fallback. */
+  /** Merges the current order and saves the result in app-private storage. */
   async function mergeAndSave(): Promise<void> {
     setIsMerging(true);
     setError(null);
-    setExportResult(null);
+    setSavedFile(null);
     try {
       const mergedBytes = await mergePdfFiles(files);
-      setExportResult(await saveMergedPdf(mergedBytes));
+      setSavedFile(await saveMergedBytes(mergedBytes));
     } catch (reason) {
       setError(toUserMessage(reason));
     } finally {
       setIsMerging(false);
     }
+  }
+
+  /** Clears the selection and save confirmation so another merge can start. */
+  function resetMerge(): void {
+    setFiles([]);
+    setError(null);
+    setSavedFile(null);
   }
 
   return {
@@ -78,19 +83,18 @@ export function useMergePdf() {
     isPicking,
     isMerging,
     error,
-    exportResult,
+    savedFile,
     addFiles,
     moveFile,
     removeFile,
     mergeAndSave,
+    resetMerge,
   };
 }
 
 /** Converts known service errors and runtime failures to short UI messages. */
 function toUserMessage(reason: unknown): string {
-  if (reason instanceof PdfMergeError || reason instanceof PdfExportError) {
-    return reason.message;
-  }
+  if (reason instanceof PdfMergeError) return reason.message;
   const message = reason instanceof Error ? reason.message : '';
   if (/out of memory|allocation failed/i.test(message)) {
     return 'The merge exceeded available memory. Try smaller PDFs or fewer pages.';
@@ -98,5 +102,6 @@ function toUserMessage(reason: unknown): string {
   if (/space|storage|quota/i.test(message)) {
     return 'Not enough storage to complete this operation.';
   }
+  if (message) return message;
   return 'Something went wrong. Please try again with a different PDF.';
 }

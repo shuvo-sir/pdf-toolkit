@@ -23,7 +23,7 @@ subscriptions. We are offline, honest, and sell a **one-time Pro unlock**.
 | Language | **TypeScript** (strict mode) |
 | Build | Expo prebuild + `expo-dev-client` |
 | Structure | npm workspaces monorepo — `ui/` + `packages/shared/` |
-| Navigation | React Navigation (native-stack) |
+| Navigation | React Navigation (native stack + bottom tabs) |
 | State | local (`useState` / `useReducer` + hooks) — **no Redux** |
 
 > ⚠️ Do not substitute libraries or introduce state managers without asking.
@@ -35,11 +35,12 @@ subscriptions. We are offline, honest, and sell a **one-time Pro unlock**.
 | Purpose | Package | Notes |
 |---|---|---|
 | PDF read/write | `pdf-lib` | Runs on JS thread; cap input ~50 MB |
-| PDF viewer | `react-native-pdf` | Wraps native PdfRenderer |
+| PDF viewer | `react-native-webview` + `pdfjs-dist` | Bundled PDF.js; works offline in Expo Go |
 | PDF thumbnails | `react-native-pdf-thumbnail` | Per-page PNG |
 | File pick | `expo-document-picker` | SAF-compliant |
-| File I/O | `expo-file-system/legacy` | **LEGACY import path — see §6** |
-| Sharing | `expo-sharing` | Fallback when SAF cancelled |
+| File I/O | `expo-file-system` | App-private storage via the modern `File` API |
+| Sharing | `expo-sharing` | Share a saved PDF from My Files |
+| Android PDF open | `expo-intent-launcher` | Opens saved PDFs in an installed viewer |
 | Binary bridge | `react-native-blob-util` | Large file handling |
 
 Anything else → **ask first**.
@@ -50,7 +51,9 @@ Anything else → **ask first**.
 
 | # | Sprint | Status |
 |---|---|---|
-| 1 | Scaffold + **Merge PDFs** (pick → reorder → merge → SAF save) | 🔄 current |
+| 1 | Scaffold + **Merge PDFs** (pick → reorder → merge → save) | ✅ complete |
+| 1.5 | Auto-save merged PDFs + in-app file browser with tap-to-open and long-press share/delete | ✅ complete |
+| 1.6 | In-app PDF viewer (WebView + bundled PDF.js) | ✅ complete |
 | 2 | Split PDF (thumbnail grid, tap pages, export range) | ⬜ |
 | 3 | PDF → Image (per-page PNG/JPG export) | ⬜ |
 | 4 | Image → PDF | ⬜ |
@@ -61,6 +64,10 @@ Anything else → **ask first**.
 | 9 | Password protect/unlock (needs native module) | ⬜ deferred |
 | 10 | PDF → Word (.docx) — may need backend | ⬜ deferred |
 
+**Post-launch:** PDF editing (add text annotations, fill form fields) — premium
+tier, requires a dev build (pdf-lib editing in native context or a native editor
+library). Deferred until after Sprint 3.
+
 **Rules:**
 - Do **not** build ahead of the current sprint.
 - Finish the sprint → confirm it runs on device → ask before starting the next.
@@ -69,7 +76,7 @@ Anything else → **ask first**.
 
 ## 5. Non-Negotiable Constraints
 
-- [ ] **No `MANAGE_EXTERNAL_STORAGE`.** Use Storage Access Framework (`expo-file-system/legacy` SAF APIs) and MediaStore only. Violating this is a **Play Store rejection**.
+- [ ] **No `MANAGE_EXTERNAL_STORAGE`.** Save merged PDFs in app-private storage; use SAF only for user-initiated external file access. Violating this is a **Play Store rejection**.
 - [ ] **All processing on-device.** If a task seems to need a server, **stop and ask** — never silently add a backend.
 - [ ] **No analytics or crash SDKs in v1** unless explicitly approved (plan: Sentry later).
 - [ ] **Free tier = 2–3 exports/day + one small banner ad.** No interstitials. No ads covering buttons.
@@ -81,10 +88,11 @@ Anything else → **ask first**.
 
 | Gotcha | Fix |
 |---|---|
-| `expo-file-system` SDK 52+ changed APIs | `import * as FS from 'expo-file-system/legacy'` for `readAsStringAsync`, `writeAsStringAsync`, `StorageAccessFramework`. The new API does not expose these. |
+| `expo-file-system` SDK 52+ changed APIs | Use the modern `File`/`Directory` API for private file operations. `expo-file-system/legacy` `getContentUriAsync` remains required to grant an Android viewer access to a saved PDF; keep the legacy import only for this function. |
+| Reading app-private PDFs in the viewer | Use `new File(uri).arrayBuffer()`. On device, `fetch(uri)` returned the 14-byte text `File not found` for an externally openable saved PDF. |
+| PDF rendering in Expo Go | Use WebView + bundled `pdfjs-dist` with worker disabled; render page 1 first and remaining pages on demand. Native `react-native-pdf` requires a dev build. |
 | `atob` / `btoa` crash on large files | Use chunked `Uint8Array ↔ base64` helpers (chunk size `0x8000`). |
 | `pdf-lib` loads whole PDF into memory | Cap input ~50 MB; warn above that; process one doc at a time; test on 3–4 GB RAM device. |
-| SAF save writes empty file | Call `createFileAsync()` **first**, then `writeAsStringAsync()` to the returned URI. |
 | `PDFDocument.load()` throws on encrypted PDFs | Pass `{ ignoreEncryption: true }`. Won't decrypt — just skips the check. |
 | Metro breaks in monorepo | In `ui/metro.config.js`: set `watchFolders` to workspace root, `nodeModulesPaths` to both `ui/node_modules` and root `node_modules`, and `disableHierarchicalLookup = true`. |
 | ML Kit won't run in Expo Go | Always test with `npx expo run:android` (dev client), never `expo start`. |
@@ -142,7 +150,12 @@ pdf-toolkit/
 │   ├── metro.config.js
 │   ├── package.json
 │   ├── tsconfig.json
-│   ├── assets/                 # Expo-generated app icons and splash image
+│   ├── assets/
+│   │   ├── pdfjs/
+│   │   │   ├── LICENSE.txt
+│   │   │   ├── pdf.min.txt
+│   │   │   └── pdf.worker.min.txt
+│   │   └── ...                 # Expo-generated app icons and splash image
 │   ├── android/                # Generated by Expo prebuild; do not edit by hand
 │   └── src/
 │       ├── components/
@@ -153,12 +166,15 @@ pdf-toolkit/
 │       ├── navigation/
 │       │   └── RootNavigator.tsx
 │       ├── screens/
-│       │   └── MergePdfScreen.tsx
+│       │   ├── FilesScreen.tsx
+│       │   ├── MergePdfScreen.tsx
+│       │   └── PdfViewerScreen.tsx
 │       └── services/
 │           ├── binaryEncoding.ts
 │           ├── documentPicker.ts
+│           ├── localFiles.ts
 │           ├── pdfMerge.ts
-│           └── safSave.ts
+│           └── pdfViewer.ts
 └── packages/
     └── shared/
         ├── package.json
@@ -166,3 +182,20 @@ pdf-toolkit/
         └── src/
             └── types.ts
 ```
+
+## 11. Architecture Decision Records
+
+### ADR-003: In-app viewer via WebView + PDF.js, worker disabled
+
+- **Context:** The app needs in-app PDF viewing in Expo Go without a development
+  build, native-only modules, or runtime network access.
+- **Decision:** Render saved PDFs in `react-native-webview` using PDF.js from
+  bundled `pdfjs-dist` assets. Hide the Web Worker constructor so PDF.js uses
+  its main-thread fake-worker fallback; disable its separate renderer worker.
+  Render the first page before signaling ready, then render later pages when
+  they approach the viewport. Read private PDFs through
+  `new File(uri).arrayBuffer()` rather than `fetch(uri)`, which can return a
+  `File not found` body on device.
+- **Consequence:** The app bundle grows by approximately 2 MB for PDF.js and
+  its worker source. Revisit this decision when moving to a development build,
+  where `react-native-pdf` may be viable and better suited to native rendering.

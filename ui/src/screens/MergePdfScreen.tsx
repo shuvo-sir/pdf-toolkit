@@ -1,22 +1,32 @@
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActionButton } from '../components/ActionButton';
 import { PdfFileRow } from '../components/PdfFileRow';
 import { useMergePdf } from '../hooks/useMergePdf';
+import type { RootTabScreenProps } from '../navigation/RootNavigator';
 
 /** Presents the Sprint 1 PDF selection, ordering, merge, and export flow. */
-export function MergePdfScreen() {
+export function MergePdfScreen({
+  navigation,
+}: RootTabScreenProps<'MergePdf'>) {
   const {
     files,
     isBusy,
     isPicking,
     isMerging,
     error,
-    exportResult,
+    savedFile,
     addFiles,
     moveFile,
     removeFile,
     mergeAndSave,
+    resetMerge,
   } = useMergePdf();
 
   return (
@@ -69,19 +79,37 @@ export function MergePdfScreen() {
             {error}
           </Text>
         ) : null}
-        {exportResult ? (
-          <Text accessibilityRole="alert" style={styles.success}>
-            {exportResult.destination === 'saf'
-              ? `Saved ${exportResult.fileName} to the selected folder.`
-              : `Share options opened for ${exportResult.fileName}.`}
-          </Text>
+        {savedFile ? (
+          <View style={styles.saved}>
+            <Text accessibilityRole="alert" style={styles.success}>
+              Saved to My Files
+            </Text>
+            <Text style={styles.savedName}>{savedFile.name}</Text>
+            <View style={styles.savedActions}>
+              <View style={styles.savedAction}>
+                <ActionButton
+                  title="View My Files"
+                  onPress={() => navigation.navigate('Files')}
+                />
+              </View>
+              <View style={styles.savedAction}>
+                <ActionButton
+                  title="Stay here"
+                  onPress={resetMerge}
+                  secondary
+                />
+              </View>
+            </View>
+          </View>
         ) : null}
 
-        <ActionButton
-          title={isMerging ? 'Merging and saving…' : 'Merge and save PDF'}
-          onPress={() => void mergeAndSave()}
-          disabled={isBusy || files.length < 2}
-        />
+        {!savedFile ? (
+          <ActionButton
+            title={isMerging ? 'Merging and saving…' : 'Merge & Save'}
+            onPress={() => void mergeAndSave()}
+            disabled={isBusy || files.length < 2}
+          />
+        ) : null}
         {isMerging ? (
           <View style={styles.loading}>
             <ActivityIndicator color="#2457D6" />
@@ -138,11 +166,18 @@ const styles = StyleSheet.create({
   },
   success: {
     color: '#205C38',
-    backgroundColor: '#E9F4ED',
-    borderRadius: 10,
-    padding: 12,
-    marginBottom: 16,
+    fontSize: 17,
+    fontWeight: '700',
   },
+  saved: {
+    backgroundColor: '#E9F4ED',
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 18,
+  },
+  savedName: { color: '#205C38', fontSize: 13, marginTop: 6 },
+  savedActions: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  savedAction: { flex: 1 },
   loading: {
     flexDirection: 'row',
     justifyContent: 'center',
