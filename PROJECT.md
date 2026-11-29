@@ -54,6 +54,7 @@ Anything else → **ask first**.
 | 1 | Scaffold + **Merge PDFs** (pick → reorder → merge → save) | ✅ complete |
 | 1.5 | Auto-save merged PDFs + in-app file browser with tap-to-open and long-press share/delete | ✅ complete |
 | 1.6 | In-app PDF viewer (WebView + bundled PDF.js) | ✅ complete |
+| 1.7 | GitHub Actions APK builds (3 workflows) | ✅ in progress |
 | 2 | Split PDF (thumbnail grid, page/range selection, preview, export) | 🟡 implemented; Android device verification pending |
 | 3 | PDF → Image (per-page PNG/JPG export) | 🟡 implemented; Android device verification pending |
 | 4 | Image → PDF (multiple images, one per A4 page; fit whole image with white margins) | ⬜ |
@@ -94,6 +95,7 @@ library). Deferred until after Sprint 3.
 | Reading saved PDFs in the viewer | Use `new File(uri).arrayBuffer()` for private files and MediaStore content URIs. On device, `fetch(uri)` returned the 14-byte text `File not found` for an externally openable saved PDF. |
 | PDF rendering in Expo Go | Use WebView + bundled `pdfjs-dist` with worker disabled; the viewer renders later pages on demand, while Split renders the first thumbnail immediately and lazily loads more as the grid scrolls. Native `react-native-pdf` requires a dev build. |
 | `atob` / `btoa` crash on large files | Use chunked `Uint8Array ↔ base64` helpers (chunk size `0x8000`). |
+| Dev vs Standalone APK confusion | Gradle workflow 1: `assembleDebug` → dev client (needs Metro running). Gradle workflow 2: `assembleRelease` → standalone (fully self-contained). Choose based on whether you're iterating or sharing. |
 | `pdf-lib` loads whole PDF into memory | Cap input ~50 MB; warn above that; process one doc at a time; test on 3–4 GB RAM device. |
 | `PDFDocument.load()` throws on encrypted PDFs | Pass `{ ignoreEncryption: true }`. Won't decrypt — just skips the check. |
 | Metro breaks in monorepo | In `ui/metro.config.js`: set `watchFolders` to workspace root, `nodeModulesPaths` to both `ui/node_modules` and root `node_modules`, and `disableHierarchicalLookup = true`. |
@@ -209,6 +211,16 @@ library). Deferred until after Sprint 3.
 - **Smallest working implementation first.** Add features only when asked.
 - When the sprint is done, **stop and wait** for confirmation before continuing.
 
+Daily iteration loop:
+1. JS-only changes: `cd ui && npx expo start` (use Expo Go)
+2. Native features (new packages): trigger `build-dev-client-gradle.yml`
+   workflow, download + install app-dev-client APK, then use
+   `npx expo start --dev-client`
+3. Sharing with testers: trigger `build-gradle-apk.yml` (standalone),
+   send APK link
+Never use `eas build` for daily iteration — reserve for Play Store
+release after Dec 1 quota reset.
+
 ---
 
 ## 10. Folder Structure (target)
@@ -289,3 +301,14 @@ pdf-toolkit/
 - **Update:** Fixed a Kotlin name-shadowing compile error by renaming the local
   `ClipData` value to `shareClipData`. The module remains required for bulk
   sharing from My Files.
+
+### ADR-006: Gradle-based GitHub Actions for all dev APKs
+**Status:** Accepted
+**Context:** EAS free tier caps at 30 builds/month; quota exhausted
+mid-development. Need unlimited APK builds for iteration.
+**Decision:** Use two Gradle workflows on GitHub Actions
+(assembleDebug for dev client, assembleRelease for standalone).
+EAS reserved for Play Store production release only.
+**Consequence:** Debug-keystore signing for both. For local testing
+and internal sharing, fine. For Play Store, EAS production profile
+with proper keystore.

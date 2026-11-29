@@ -1,0 +1,43 @@
+name: Build Dev Client APK (Gradle)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prebuild Android project
+        working-directory: ui
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Build Debug APK (dev client)
+        working-directory: ui/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
+
+      - name: Upload dev client APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-dev-client
+          path: ui/android/app/build/outputs/apk/debug/*.apk
+          retention-days: 30
