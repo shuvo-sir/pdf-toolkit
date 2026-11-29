@@ -12,19 +12,28 @@ import { ActionButton } from '../components/ActionButton';
 import { PdfFileRow } from '../components/PdfFileRow';
 import { useMergePdf } from '../hooks/useMergePdf';
 import type { RootTabScreenProps } from '../navigation/RootNavigator';
+import { ImageToPdfPanel } from './ImageToPdfPanel';
 import { PdfToImagePanel } from './PdfToImagePanel';
 import { SplitPdfPanel } from './SplitPdfPanel';
 
-/** Presents the Merge and Split tools while preserving the original merge flow. */
+/** Presents the PDF merge, split, and image conversion tools. */
 export function MergePdfScreen({
   navigation,
 }: RootTabScreenProps<'MergePdf'>) {
-  const [mode, setMode] = useState<'merge' | 'split' | 'image'>('merge');
+  const [mode, setMode] = useState<
+    'merge' | 'split' | 'image' | 'image-to-pdf'
+  >('merge');
   const [imageExporting, setImageExporting] = useState(false);
+  const [imageToPdfBusy, setImageToPdfBusy] = useState(false);
   const handleImageBusyChange = useCallback(
     (isBusy: boolean) => setImageExporting(isBusy),
     [],
   );
+  const handleImageToPdfBusyChange = useCallback(
+    (isBusy: boolean) => setImageToPdfBusy(isBusy),
+    [],
+  );
+  const isModeSwitchDisabled = imageExporting || imageToPdfBusy;
   const {
     files,
     isBusy,
@@ -44,13 +53,13 @@ export function MergePdfScreen({
       <View style={styles.modeSwitcher}>
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ selected: mode === 'merge', disabled: imageExporting }}
-          disabled={imageExporting}
+          accessibilityState={{ selected: mode === 'merge', disabled: isModeSwitchDisabled }}
+          disabled={isModeSwitchDisabled}
           onPress={() => setMode('merge')}
           style={[
             styles.modeButton,
             mode === 'merge' && styles.activeModeButton,
-            imageExporting && styles.disabledModeButton,
+            isModeSwitchDisabled && styles.disabledModeButton,
           ]}
         >
           <Text style={[styles.modeLabel, mode === 'merge' && styles.activeModeLabel]}>
@@ -59,13 +68,13 @@ export function MergePdfScreen({
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ selected: mode === 'split', disabled: imageExporting }}
-          disabled={imageExporting}
+          accessibilityState={{ selected: mode === 'split', disabled: isModeSwitchDisabled }}
+          disabled={isModeSwitchDisabled}
           onPress={() => setMode('split')}
           style={[
             styles.modeButton,
             mode === 'split' && styles.activeModeButton,
-            imageExporting && styles.disabledModeButton,
+            isModeSwitchDisabled && styles.disabledModeButton,
           ]}
         >
           <Text style={[styles.modeLabel, mode === 'split' && styles.activeModeLabel]}>
@@ -74,17 +83,40 @@ export function MergePdfScreen({
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ selected: mode === 'image', disabled: imageExporting }}
-          disabled={imageExporting}
+          accessibilityState={{ selected: mode === 'image', disabled: isModeSwitchDisabled }}
+          disabled={isModeSwitchDisabled}
           onPress={() => setMode('image')}
           style={[
             styles.modeButton,
             mode === 'image' && styles.activeModeButton,
-            imageExporting && styles.disabledModeButton,
+            isModeSwitchDisabled && styles.disabledModeButton,
           ]}
         >
           <Text style={[styles.modeLabel, mode === 'image' && styles.activeModeLabel]}>
             PDF → Image
+          </Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{
+            selected: mode === 'image-to-pdf',
+            disabled: isModeSwitchDisabled,
+          }}
+          disabled={isModeSwitchDisabled}
+          onPress={() => setMode('image-to-pdf')}
+          style={[
+            styles.modeButton,
+            mode === 'image-to-pdf' && styles.activeModeButton,
+            isModeSwitchDisabled && styles.disabledModeButton,
+          ]}
+        >
+          <Text
+            style={[
+              styles.modeLabel,
+              mode === 'image-to-pdf' && styles.activeModeLabel,
+            ]}
+          >
+            Image → PDF
           </Text>
         </Pressable>
       </View>
@@ -200,6 +232,17 @@ export function MergePdfScreen({
           onBusyChange={handleImageBusyChange}
         />
       </View>
+      <View
+        style={[
+          styles.modeContent,
+          mode !== 'image-to-pdf' && styles.hiddenContent,
+        ]}
+      >
+        <ImageToPdfPanel
+          onViewFiles={() => navigation.navigate('Files')}
+          onBusyChange={handleImageToPdfBusyChange}
+        />
+      </View>
     </SafeAreaView>
   );
 }
@@ -208,6 +251,8 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#F6F8FC' },
   modeSwitcher: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 4,
     padding: 4,
     marginHorizontal: 20,
     marginTop: 10,
@@ -216,7 +261,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#E8EEFC',
   },
   modeButton: {
-    flex: 1,
+    width: '49%',
     minHeight: 40,
     alignItems: 'center',
     justifyContent: 'center',

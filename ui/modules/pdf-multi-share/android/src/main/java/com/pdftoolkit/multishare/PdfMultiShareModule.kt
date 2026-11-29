@@ -107,15 +107,25 @@ class PdfMultiShareModule : Module() {
       )
     }
 
-    AsyncFunction("shareAsync") { contentUris: List<String> ->
-      require(contentUris.isNotEmpty()) { "Select at least one PDF to share." }
+    AsyncFunction("shareAsync") { contentUris: List<String>, mimeTypes: List<String> ->
+      require(contentUris.isNotEmpty()) { "Select at least one file to share." }
+      require(contentUris.size == mimeTypes.size) {
+        "Each shared file must have a MIME type."
+      }
 
       val context = appContext.reactContext
         ?: throw IllegalStateException("React context is unavailable.")
       val uris = contentUris.map { Uri.parse(it) }
+      val uniqueMimeTypes = mimeTypes.distinct()
+      val mimeType = when {
+        uniqueMimeTypes.size == 1 -> uniqueMimeTypes.first()
+        uniqueMimeTypes.map { it.substringBefore('/') }.distinct().size == 1 ->
+          "${uniqueMimeTypes.first().substringBefore('/')}/*"
+        else -> "*/*"
+      }
       val shareClipData = ClipData.newUri(
         context.contentResolver,
-        "PDF files",
+        "Shared files",
         uris.first(),
       )
       uris.drop(1).forEach { uri ->
@@ -123,14 +133,16 @@ class PdfMultiShareModule : Module() {
       }
 
       val sendIntent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
-        type = "application/pdf"
+        type = mimeType
         putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
-        putExtra(Intent.EXTRA_SUBJECT, "PDF files")
+        if (mimeType == "*/*") {
+          putStringArrayListExtra(Intent.EXTRA_MIME_TYPES, ArrayList(uniqueMimeTypes))
+        }
         clipData = shareClipData
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
       }
       appContext.throwingActivity.startActivity(
-        Intent.createChooser(sendIntent, "Share PDFs"),
+        Intent.createChooser(sendIntent, "Share files"),
       )
     }
   }

@@ -7,7 +7,7 @@ import { Platform } from 'react-native';
 import { bytesToBase64 } from './binaryEncoding';
 
 interface MultiShareModule {
-  shareAsync(contentUris: string[]): Promise<void>;
+  shareAsync(contentUris: string[], mimeTypes: string[]): Promise<void>;
   shareFileAsync(contentUri: string, mimeType: string): Promise<void>;
   saveFile(name: string, mimeType: string, base64: string): Promise<SavedFile>;
   listFiles(): Promise<SavedFile[]>;
@@ -42,6 +42,11 @@ export async function saveMergedBytes(bytes: Uint8Array): Promise<SavedFile> {
 /** Saves split PDF bytes to Documents/PDFToolkit on Android or private storage on iOS. */
 export async function saveSplitBytes(bytes: Uint8Array): Promise<SavedFile> {
   return savePdfBytes(bytes, 'split');
+}
+
+/** Saves an image-generated PDF to My Files on the current platform. */
+export async function saveImagePdfBytes(bytes: Uint8Array): Promise<SavedFile> {
+  return savePdfBytes(bytes, 'image-to-pdf');
 }
 
 /**
@@ -130,7 +135,7 @@ export async function migratePrivateFiles(): Promise<number> {
 /** Writes a generated PDF to Documents/PDFToolkit on Android or private storage on iOS. */
 async function savePdfBytes(
   bytes: Uint8Array,
-  prefix: 'merged' | 'split',
+  prefix: 'merged' | 'split' | 'image-to-pdf',
 ): Promise<SavedFile> {
   if (Platform.OS === 'android') {
     let timestamp = new Date();
@@ -302,11 +307,10 @@ export async function deleteSavedFile(uri: string): Promise<void> {
 /** Opens a saved PDF in an installed viewer, falling back to the share sheet. */
 export async function openSavedFile(uri: string): Promise<void> {
   if (uri.startsWith(CONTENT_URI_PREFIX)) {
-    const file = new File(uri);
-    if (!file.name.toLowerCase().endsWith('.pdf')) {
+    const savedFile = await getSharedSavedFile(uri);
+    if (savedFile.mimeType !== 'application/pdf') {
       throw new Error('Only PDF files can be opened in the PDF viewer.');
     }
-    if (!file.exists) throw new Error('File not found');
     try {
       await IntentLauncher.startActivityAsync('android.intent.action.VIEW', {
         data: uri,
@@ -340,9 +344,8 @@ export async function openSavedFile(uri: string): Promise<void> {
 /** Opens the system share sheet for a saved PDF or image. */
 export async function shareSavedFile(uri: string): Promise<void> {
   if (uri.startsWith(CONTENT_URI_PREFIX)) {
-    const file = new File(uri);
-    if (!file.exists) throw new Error('File not found');
-    await getStorageModule().shareFileAsync(uri, mimeTypeFromName(file.name));
+    const savedFile = await getSharedSavedFile(uri);
+    await getStorageModule().shareFileAsync(uri, savedFile.mimeType);
     return;
   }
 
@@ -355,34 +358,48 @@ export async function shareSavedFile(uri: string): Promise<void> {
   });
 }
 
-/** Opens the system share sheet with one or more saved PDFs. */
+/** Opens the system share sheet with one or more saved files. */
 export async function shareSavedFiles(uris: string[]): Promise<void> {
-  if (uris.length === 0) throw new Error('Select at least one PDF to share.');
+  if (uris.length === 0) throw new Error('Select at least one file to share.');
   if (uris.length === 1) {
     await shareSavedFile(uris[0]);
     return;
   }
   if (Platform.OS !== 'android') {
-    throw new Error('Sharing multiple PDFs is currently supported on Android only.');
+    throw new Error('Sharing multiple files is currently supported on Android only.');
   }
 
-  const files = uris.map((uri) => new File(uri));
-  if (files.some((file) => !file.exists)) throw new Error('File not found');
-  if (files.some((file) => file.extension.toLowerCase() !== '.pdf')) {
-    throw new Error('Share images one at a time.');
-  }
+  const module = getStorageModule();
+  const sharedFiles = await module.listFiles();
+  const files = await Promise.all(
+    uris.map(async (uri) => {
+      if (uri.startsWith(CONTENT_URI_PREFIX)) {
+        const savedFile = sharedFiles.find((file) => file.uri === uri);
+        if (!savedFile) throw new Error('File not found');
+        return { contentUri: uri, mimeType: savedFile.mimeType };
+      }
 
-  const contentUris = await Promise.all(
-    uris.map((uri) =>
-      uri.startsWith(CONTENT_URI_PREFIX)
-        ? Promise.resolve(uri)
-        : FileSystem.getContentUriAsync(uri),
-    ),
+      const file = new File(uri);
+      if (!file.exists) throw new Error('File not found');
+      return {
+        contentUri: await FileSystem.getContentUriAsync(uri),
+        mimeType: mimeTypeFromName(file.name),
+      };
+    }),
   );
-  if (!multiShareModule?.shareAsync) {
-    throw new Error('Multi-file sharing is unavailable. Rebuild the Android app.');
-  }
-  await multiShareModule.shareAsync(contentUris);
+  await module.shareAsync(
+    files.map((file) => file.contentUri),
+    files.map((file) => file.mimeType),
+  );
+}
+
+/** Looks up a shared content URI without treating it as a filesystem path. */
+async function getSharedSavedFile(uri: string): Promise<SavedFile> {
+  const savedFile = (await getStorageModule().listFiles()).find(
+    (file) => file.uri === uri,
+  );
+  if (!savedFile) throw new Error('File not found');
+  return savedFile;
 }
 
 /** Formats a local date as the sortable filename suffix used for saved PDFs. */
@@ -396,7 +413,7 @@ function formatTimestamp(date: Date): string {
 /** Parses the timestamp suffix for SDK/platforms without file modification times. */
 function timestampFromFilename(name: string): number | undefined {
   const pdfMatch =
-    /^(?:merged|split)-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})(\d{2})\.pdf$/i.exec(
+    /^(?:merged|split|image-to-pdf)-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})(\d{2})\.pdf$/i.exec(
       name,
     );
   const imageMatch =

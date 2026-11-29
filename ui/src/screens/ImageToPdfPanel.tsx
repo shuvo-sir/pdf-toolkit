@@ -1,0 +1,788 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  PanResponder,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type GestureResponderEvent,
+  type LayoutChangeEvent,
+} from 'react-native';
+import type { ComponentProps, ComponentRef } from 'react';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { ActionButton } from '../components/ActionButton';
+import { useImageToPdf } from '../hooks/useImageToPdf';
+import type { ImageInput } from '../services/imagePicker';
+
+interface ImageToPdfPanelProps {
+  onViewFiles: () => void;
+  onBusyChange: (isBusy: boolean) => void;
+}
+
+const A4_RATIO = 595.28 / 841.89;
+
+/** Reviews ordered image previews before creating an A4 image-to-PDF document. */
+export function ImageToPdfPanel({
+  onViewFiles,
+  onBusyChange,
+}: ImageToPdfPanelProps) {
+  const imagePdf = useImageToPdf();
+  const [isReordering, setIsReordering] = useState(false);
+  const [isCompactOrder, setIsCompactOrder] = useState(false);
+
+  useEffect(() => {
+    onBusyChange(imagePdf.isPicking || imagePdf.isExporting);
+  }, [imagePdf.isPicking, imagePdf.isExporting, onBusyChange]);
+
+  useEffect(() => {
+    if (imagePdf.images.length === 0) setIsCompactOrder(false);
+  }, [imagePdf.images.length]);
+
+  return (
+    <View style={styles.container}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        scrollEnabled={!isReordering}
+      >
+        <Text style={styles.title}>Image to PDF</Text>
+        <Text style={styles.description}>
+          Select JPG or PNG images, review each A4 page, then save them together
+          as one PDF. Pinch to zoom and drag to position each image on its A4
+          page. Hold a preview to switch to the reorder list.
+        </Text>
+
+        <ActionButton
+          title={imagePdf.isPicking ? 'Choosing images…' : 'Choose JPG/PNG images'}
+          onPress={() => void imagePdf.addImages()}
+          disabled={imagePdf.isPicking || imagePdf.isExporting}
+          secondary
+        />
+        <Text style={styles.limit}>
+          Up to 50 MB per PDF.
+        </Text>
+
+        {imagePdf.notice ? (
+          <Text accessibilityLiveRegion="polite" style={styles.notice}>
+            {imagePdf.notice}
+          </Text>
+        ) : null}
+        {imagePdf.images.length > 0 ? (
+          <>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>
+                {isCompactOrder ? 'Reorder pages' : 'Review pages'}
+              </Text>
+              <Text style={styles.count}>{imagePdf.images.length}</Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setIsCompactOrder((current) => !current)}
+              style={styles.viewModeButton}
+            >
+              <Text style={styles.viewModeLabel}>
+                {isCompactOrder ? 'Back to A4 previews' : 'Open reorder list'}
+              </Text>
+            </Pressable>
+            {isCompactOrder ? (
+              <Text style={styles.reorderHint}>
+                Hold a row, then drag it to its new position.
+              </Text>
+            ) : null}
+            {imagePdf.images.map((image, index) => (
+              isCompactOrder ? (
+                <CompactImageRow
+                  key={image.id}
+                  image={image}
+                  index={index}
+                  count={imagePdf.images.length}
+                  disabled={imagePdf.isExporting}
+                  onMoveTo={imagePdf.moveImageTo}
+                  onDragStateChange={setIsReordering}
+                />
+              ) : (
+                <ImageReviewCard
+                  key={image.id}
+                  image={image}
+                  index={index}
+                  count={imagePdf.images.length}
+                  disabled={imagePdf.isExporting}
+                  onRotate={imagePdf.rotateImage}
+                  onTransform={imagePdf.setImageTransform}
+                  onRemove={imagePdf.removeImage}
+                  onRequestCompactOrder={() => setIsCompactOrder(true)}
+                  onPreviewError={imagePdf.reportPreviewError}
+                />
+              )
+            ))}
+          </>
+        ) : (
+          <View style={styles.empty}>
+            <MaterialCommunityIcons
+              name="image-multiple-outline"
+              size={42}
+              color="#8792A5"
+            />
+            <Text style={styles.emptyText}>No images selected yet.</Text>
+          </View>
+        )}
+
+        {imagePdf.error ? (
+          <Text accessibilityRole="alert" style={styles.error}>
+            {imagePdf.error}
+          </Text>
+        ) : null}
+        {imagePdf.savedFile ? (
+          <View style={styles.saved}>
+            <Text style={styles.success}>Saved to My Files</Text>
+            <Text numberOfLines={1} style={styles.savedName}>
+              {imagePdf.savedFile.name}
+            </Text>
+            <View style={styles.savedActions}>
+              <View style={styles.savedAction}>
+                <ActionButton title="View My Files" onPress={onViewFiles} />
+              </View>
+              <View style={styles.savedAction}>
+                <ActionButton
+                  title="Create another"
+                  onPress={() => {
+                    imagePdf.reset();
+                    setIsCompactOrder(false);
+                  }}
+                  secondary
+                />
+              </View>
+            </View>
+          </View>
+        ) : null}
+
+        {imagePdf.images.length > 0 ? (
+          <View style={styles.exportButton}>
+            <ActionButton
+              title={
+                imagePdf.isSaving
+                  ? 'Saving PDF…'
+                  : imagePdf.isExporting
+                    ? `Creating PDF ${imagePdf.exportProgress.done}/${imagePdf.exportProgress.total}…`
+                    : `Create PDF · ${imagePdf.images.length} ${imagePdf.images.length === 1 ? 'page' : 'pages'}`
+              }
+              onPress={() => void imagePdf.createAndSave()}
+              disabled={imagePdf.isExporting || imagePdf.images.length === 0}
+            />
+          </View>
+        ) : null}
+        {imagePdf.isExporting ? (
+          <View style={styles.progress}>
+            <ActivityIndicator color="#2457D6" />
+            <Text style={styles.progressText}>
+              {imagePdf.isSaving
+                ? 'Saving PDF to My Files…'
+                : 'Preparing one A4 page per image…'}
+            </Text>
+          </View>
+        ) : null}
+      </ScrollView>
+    </View>
+  );
+}
+
+function ImageReviewCard({
+  image,
+  index,
+  count,
+  disabled,
+  onRotate,
+  onTransform,
+  onRemove,
+  onRequestCompactOrder,
+  onPreviewError,
+}: {
+  image: ImageInput;
+  index: number;
+  count: number;
+  disabled: boolean;
+  onRotate: (id: string) => void;
+  onTransform: (
+    id: string,
+    transform: Pick<ImageInput, 'zoomScale' | 'offsetX' | 'offsetY'>,
+  ) => void;
+  onRemove: (id: string) => void;
+  onRequestCompactOrder: () => void;
+  onPreviewError: (name: string) => void;
+}) {
+  const [pageSize, setPageSize] = useState({ width: 0, height: 0 });
+  const imageRef = useRef(image);
+  const pageSizeRef = useRef(pageSize);
+  const onTransformRef = useRef(onTransform);
+  const pageRef = useRef<ComponentRef<typeof View> | null>(null);
+  const pageOrigin = useRef({ x: 0, y: 0 });
+  imageRef.current = image;
+  pageSizeRef.current = pageSize;
+  onTransformRef.current = onTransform;
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const gesture = useRef({
+    mode: 'idle' as 'idle' | 'pan' | 'pinch',
+    zoomScale: image.zoomScale,
+    offsetX: image.offsetX,
+    offsetY: image.offsetY,
+    startDx: 0,
+    startDy: 0,
+    pinchDistance: 0,
+    pinchCenterX: 0,
+    pinchCenterY: 0,
+  });
+  const updateTransform = (
+    zoomScale: number,
+    offsetX: number,
+    offsetY: number,
+  ) => {
+    const current = imageRef.current;
+    const size = pageSizeRef.current;
+    if (size.width <= 0 || size.height <= 0) return;
+
+    const boundedZoomScale = Math.max(0.25, Math.min(4, zoomScale));
+    const isCurrentImageSideways =
+      current.rotation === 90 || current.rotation === 270;
+    const visibleWidth = isCurrentImageSideways ? current.height : current.width;
+    const visibleHeight = isCurrentImageSideways ? current.width : current.height;
+    const baseScale = Math.min(
+      (size.width - 24) / visibleWidth,
+      (size.height - 24) / visibleHeight,
+    );
+    const displayWidth = visibleWidth * baseScale * boundedZoomScale;
+    const displayHeight = visibleHeight * baseScale * boundedZoomScale;
+    const maxOffsetX = Math.abs(size.width - displayWidth) / (2 * size.width);
+    const maxOffsetY = Math.abs(size.height - displayHeight) / (2 * size.height);
+
+    onTransformRef.current(current.id, {
+      zoomScale: boundedZoomScale,
+      offsetX: Math.max(-maxOffsetX, Math.min(maxOffsetX, offsetX)),
+      offsetY: Math.max(-maxOffsetY, Math.min(maxOffsetY, offsetY)),
+    });
+  };
+  const updateTransformRef = useRef(updateTransform);
+  updateTransformRef.current = updateTransform;
+  const measurePageOrigin = () => {
+    pageRef.current?.measureInWindow((x, y) => {
+      pageOrigin.current = { x, y };
+    });
+  };
+  const dragResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: (_event, state) =>
+          state.numberActiveTouches >= 2 ||
+          imageRef.current.zoomScale > 1.001,
+        onMoveShouldSetPanResponder: (_event, state) => {
+          if (state.numberActiveTouches >= 2) return true;
+          const current = imageRef.current;
+          return (
+            current.zoomScale > 1.001 ||
+            (Math.abs(state.dx) > 8 && Math.abs(state.dx) > Math.abs(state.dy) * 1.3)
+          );
+        },
+        onMoveShouldSetPanResponderCapture: (_event, state) => {
+          if (state.numberActiveTouches >= 2) return true;
+          const current = imageRef.current;
+          return (
+            current.zoomScale > 1.001 ||
+            (Math.abs(state.dx) > 8 && Math.abs(state.dx) > Math.abs(state.dy) * 1.3)
+          );
+        },
+        onPanResponderGrant: (event, state) => {
+          measurePageOrigin();
+          const current = imageRef.current;
+          const currentGesture = gesture.current;
+          currentGesture.mode =
+            event.nativeEvent.touches.length >= 2 ? 'pinch' : 'pan';
+          currentGesture.zoomScale = current.zoomScale;
+          currentGesture.offsetX = current.offsetX;
+          currentGesture.offsetY = current.offsetY;
+          currentGesture.startDx = state.dx;
+          currentGesture.startDy = state.dy;
+          const [first, second] = event.nativeEvent.touches;
+          if (first && second) {
+            currentGesture.pinchDistance = touchDistance(first, second);
+            currentGesture.pinchCenterX =
+              (first.pageX + second.pageX) / 2 - pageOrigin.current.x;
+            currentGesture.pinchCenterY =
+              (first.pageY + second.pageY) / 2 - pageOrigin.current.y;
+          }
+        },
+        onPanResponderMove: (event, state) => {
+          const currentGesture = gesture.current;
+          const currentTouches = event.nativeEvent.touches;
+          if (currentTouches.length >= 2) {
+            const [first, second] = currentTouches;
+            const distance = touchDistance(first, second);
+            if (distance <= 0) return;
+            if (currentGesture.mode !== 'pinch') {
+              const current = imageRef.current;
+              currentGesture.mode = 'pinch';
+              currentGesture.zoomScale = current.zoomScale;
+              currentGesture.offsetX = current.offsetX;
+              currentGesture.offsetY = current.offsetY;
+              currentGesture.pinchDistance = distance;
+              currentGesture.pinchCenterX =
+                (first.pageX + second.pageX) / 2 - pageOrigin.current.x;
+              currentGesture.pinchCenterY =
+                (first.pageY + second.pageY) / 2 - pageOrigin.current.y;
+              return;
+            }
+
+            const size = pageSizeRef.current;
+            const ratio = distance / currentGesture.pinchDistance;
+            const centerX =
+              (first.pageX + second.pageX) / 2 - pageOrigin.current.x;
+            const centerY =
+              (first.pageY + second.pageY) / 2 - pageOrigin.current.y;
+            const imageCenterX =
+              size.width * (0.5 + currentGesture.offsetX);
+            const imageCenterY =
+              size.height * (0.5 + currentGesture.offsetY);
+            updateTransformRef.current(
+              currentGesture.zoomScale * ratio,
+              currentGesture.offsetX +
+                ((1 - ratio) *
+                  (currentGesture.pinchCenterX - imageCenterX) +
+                  centerX -
+                  currentGesture.pinchCenterX) /
+                  size.width,
+              currentGesture.offsetY +
+                ((1 - ratio) *
+                  (currentGesture.pinchCenterY - imageCenterY) +
+                  centerY -
+                  currentGesture.pinchCenterY) /
+                  size.height,
+            );
+            return;
+          }
+
+          if (currentGesture.mode !== 'pan') {
+            const current = imageRef.current;
+            currentGesture.mode = 'pan';
+            currentGesture.zoomScale = current.zoomScale;
+            currentGesture.offsetX = current.offsetX;
+            currentGesture.offsetY = current.offsetY;
+            currentGesture.startDx = state.dx;
+            currentGesture.startDy = state.dy;
+            return;
+          }
+          const size = pageSizeRef.current;
+          if (size.width <= 0 || size.height <= 0) return;
+          updateTransformRef.current(
+            currentGesture.zoomScale,
+            currentGesture.offsetX + (state.dx - currentGesture.startDx) / size.width,
+            currentGesture.offsetY + (state.dy - currentGesture.startDy) / size.height,
+          );
+        },
+        onPanResponderRelease: () => {
+          gesture.current.mode = 'idle';
+        },
+        onPanResponderTerminate: () => {
+          gesture.current.mode = 'idle';
+        },
+      }),
+    [],
+  );
+  const beginLongPress = (event: GestureResponderEvent) => {
+    measurePageOrigin();
+    if (disabled || count < 2) return;
+    if (event.nativeEvent.touches.length >= 2) {
+      endLongPress();
+      return;
+    }
+    longPressTimer.current = setTimeout(onRequestCompactOrder, 450);
+  };
+  const endLongPress = () => {
+    if (longPressTimer.current) clearTimeout(longPressTimer.current);
+    longPressTimer.current = null;
+  };
+  const onTouchMove = () => endLongPress();
+  useEffect(
+    () => () => {
+      if (longPressTimer.current) clearTimeout(longPressTimer.current);
+    },
+    [],
+  );
+  const onPageLayout = (event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    setPageSize({ width, height });
+    measurePageOrigin();
+  };
+
+  const isSideways = image.rotation === 90 || image.rotation === 270;
+  const visibleWidth = isSideways ? image.height : image.width;
+  const visibleHeight = isSideways ? image.width : image.height;
+  const baseScale =
+    pageSize.width > 0 && pageSize.height > 0
+      ? Math.min(
+          (pageSize.width - 24) / visibleWidth,
+          (pageSize.height - 24) / visibleHeight,
+        )
+      : 0;
+  const zoomedScale = baseScale * image.zoomScale;
+  const displayWidth = visibleWidth * zoomedScale;
+  const displayHeight = visibleHeight * zoomedScale;
+  const frameWidth = isSideways ? displayHeight : displayWidth;
+  const frameHeight = isSideways ? displayWidth : displayHeight;
+
+  return (
+    <View style={styles.card}>
+      <Text numberOfLines={1} style={styles.imageName}>
+        {index + 1}. {image.name}
+      </Text>
+      <View
+        ref={pageRef}
+        style={styles.a4Page}
+        onLayout={onPageLayout}
+        onTouchStart={beginLongPress}
+        onTouchMove={onTouchMove}
+        onTouchEnd={endLongPress}
+        onTouchCancel={endLongPress}
+        {...dragResponder.panHandlers}
+        accessibilityRole="button"
+        accessibilityLabel={`Page ${index + 1} preview`}
+        accessibilityHint="Pinch to zoom, drag to position, or touch and hold for the reorder list."
+      >
+        {baseScale > 0 ? (
+          <Image
+            source={{ uri: image.uri }}
+            resizeMode="stretch"
+            onError={() => onPreviewError(image.name)}
+            style={[
+              styles.previewImage,
+              {
+                width: frameWidth,
+                height: frameHeight,
+                left:
+                  (pageSize.width - frameWidth) / 2 +
+                  image.offsetX * pageSize.width,
+                top:
+                  (pageSize.height - frameHeight) / 2 +
+                  image.offsetY * pageSize.height,
+                transform: [{ rotate: `${image.rotation}deg` }],
+              },
+            ]}
+          />
+        ) : null}
+      </View>
+      <Text style={styles.gestureHint}>Pinch to zoom · drag to position</Text>
+      <View style={styles.controls}>
+        <ControlButton
+          label="Rotate image 90 degrees"
+          icon="rotate-right"
+          disabled={disabled}
+          onPress={() => onRotate(image.id)}
+        />
+        <ControlButton
+          label={`Remove ${image.name}`}
+          icon="delete-outline"
+          destructive
+          disabled={disabled}
+          onPress={() => onRemove(image.id)}
+        />
+      </View>
+    </View>
+  );
+}
+
+function CompactImageRow({
+  image,
+  index,
+  count,
+  disabled,
+  onMoveTo,
+  onDragStateChange,
+}: {
+  image: ImageInput;
+  index: number;
+  count: number;
+  disabled: boolean;
+  onMoveTo: (id: string, targetIndex: number) => void;
+  onDragStateChange: (isDragging: boolean) => void;
+}) {
+  const [isDragging, setIsDragging] = useState(false);
+  const dragState = useRef({
+    imageId: image.id,
+    index,
+    count,
+    onMoveTo,
+    onDragStateChange,
+    rowHeight: 0,
+    timer: null as ReturnType<typeof setTimeout> | null,
+    dragging: false,
+    startIndex: index,
+    lastTarget: index,
+  });
+  Object.assign(dragState.current, {
+    imageId: image.id,
+    index,
+    count,
+    onMoveTo,
+    onDragStateChange,
+  });
+  const finishDrag = useCallback(() => {
+    const drag = dragState.current;
+    if (drag.timer) clearTimeout(drag.timer);
+    drag.timer = null;
+    drag.dragging = false;
+    setIsDragging(false);
+    drag.onDragStateChange(false);
+  }, []);
+  const dragResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => false,
+        onMoveShouldSetPanResponder: () => dragState.current.dragging,
+        onMoveShouldSetPanResponderCapture: () => dragState.current.dragging,
+        onPanResponderGrant: () => {
+          dragState.current.startIndex = dragState.current.index;
+          dragState.current.lastTarget = dragState.current.index;
+        },
+        onPanResponderMove: (_event, gesture) => {
+          const drag = dragState.current;
+          if (!drag.dragging || drag.rowHeight <= 0) return;
+          const targetIndex = Math.max(
+            0,
+            Math.min(
+              drag.count - 1,
+              drag.startIndex + Math.round(gesture.dy / drag.rowHeight),
+            ),
+          );
+          if (targetIndex !== drag.lastTarget) {
+            drag.onMoveTo(drag.imageId, targetIndex);
+            drag.lastTarget = targetIndex;
+          }
+        },
+        onPanResponderRelease: finishDrag,
+        onPanResponderTerminate: finishDrag,
+      }),
+    [finishDrag],
+  );
+  useEffect(
+    () => () => {
+      if (dragState.current.timer) clearTimeout(dragState.current.timer);
+      if (dragState.current.dragging) {
+        dragState.current.onDragStateChange(false);
+      }
+    },
+    [],
+  );
+  const beginDrag = () => {
+    if (disabled || count < 2) return;
+    const drag = dragState.current;
+    if (drag.timer) clearTimeout(drag.timer);
+    drag.startIndex = drag.index;
+    drag.lastTarget = drag.index;
+    drag.timer = setTimeout(() => {
+      drag.dragging = true;
+      setIsDragging(true);
+      drag.onDragStateChange(true);
+    }, 350);
+  };
+  const endDrag = () => {
+    const drag = dragState.current;
+    if (drag.timer) clearTimeout(drag.timer);
+    drag.timer = null;
+    if (drag.dragging) finishDrag();
+  };
+
+  return (
+    <View
+      style={[styles.compactRow, isDragging && styles.draggingCard]}
+      onLayout={(event) => {
+        dragState.current.rowHeight = event.nativeEvent.layout.height;
+      }}
+      onTouchStart={beginDrag}
+      onTouchEnd={endDrag}
+      onTouchCancel={endDrag}
+      {...dragResponder.panHandlers}
+    >
+      <View style={styles.compactThumbnail}>
+        <Image source={{ uri: image.uri }} resizeMode="contain" style={styles.thumbnailImage} />
+      </View>
+      <View style={styles.compactDetails}>
+        <Text numberOfLines={1} style={styles.imageName}>
+          {index + 1}. {image.name}
+        </Text>
+        <Text style={styles.compactMetadata}>
+          {Math.round(image.zoomScale * 100)}% scale
+        </Text>
+      </View>
+      <MaterialCommunityIcons name="drag-vertical" size={24} color="#596579" />
+    </View>
+  );
+}
+
+function ControlButton({
+  label,
+  icon,
+  disabled,
+  destructive = false,
+  onPress,
+}: {
+  label: string;
+  icon: ComponentProps<typeof MaterialCommunityIcons>['name'];
+  disabled: boolean;
+  destructive?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.control, disabled && styles.disabledControl]}
+    >
+      <MaterialCommunityIcons
+        name={icon}
+        size={21}
+        color={destructive ? '#B3261E' : '#2457D6'}
+      />
+    </Pressable>
+  );
+}
+
+function touchDistance(
+  first: { pageX: number; pageY: number },
+  second: { pageX: number; pageY: number },
+): number {
+  const deltaX = second.pageX - first.pageX;
+  const deltaY = second.pageY - first.pageY;
+  return Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  scroll: { flex: 1 },
+  content: { padding: 20, paddingBottom: 36 },
+  title: { color: '#17233B', fontSize: 28, fontWeight: '800', marginBottom: 8 },
+  description: { color: '#596579', fontSize: 15, lineHeight: 22, marginBottom: 16 },
+  limit: { color: '#687385', fontSize: 12, marginTop: 10 },
+  notice: {
+    color: '#596579',
+    backgroundColor: '#EEF1F6',
+    borderRadius: 10,
+    padding: 12,
+    marginTop: 14,
+  },
+  empty: {
+    minHeight: 150,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    marginTop: 18,
+  },
+  emptyText: { color: '#687385', fontSize: 14, marginTop: 10 },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 22,
+    marginBottom: 10,
+  },
+  sectionTitle: { color: '#17233B', fontSize: 17, fontWeight: '700' },
+  count: { color: '#687385', fontSize: 14 },
+  viewModeButton: {
+    alignSelf: 'flex-end',
+    paddingVertical: 6,
+    paddingHorizontal: 2,
+  },
+  viewModeLabel: { color: '#2457D6', fontSize: 13, fontWeight: '600' },
+  reorderHint: { color: '#687385', fontSize: 12, marginBottom: 8 },
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 14,
+  },
+  draggingCard: { borderWidth: 1, borderColor: '#2457D6' },
+  compactRow: {
+    minHeight: 82,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 10,
+    marginBottom: 8,
+  },
+  compactThumbnail: {
+    width: 48,
+    height: 62,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F6F8FC',
+    borderRadius: 5,
+    borderWidth: 1,
+    borderColor: '#DDE2EA',
+    overflow: 'hidden',
+  },
+  thumbnailImage: { width: '100%', height: '100%' },
+  compactDetails: { flex: 1 },
+  compactMetadata: { color: '#687385', fontSize: 12, marginTop: 4 },
+  imageName: { color: '#17233B', fontSize: 14, fontWeight: '700', marginBottom: 10 },
+  a4Page: {
+    width: '100%',
+    aspectRatio: A4_RATIO,
+    backgroundColor: '#FFFFFF',
+    borderColor: '#DDE2EA',
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  previewImage: { position: 'absolute' },
+  gestureHint: {
+    color: '#687385',
+    fontSize: 12,
+    textAlign: 'center',
+    marginTop: 8,
+  },
+  controls: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 8,
+    marginTop: 8,
+  },
+  control: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F3F5F9',
+    borderRadius: 10,
+  },
+  disabledControl: { opacity: 0.4 },
+  error: {
+    color: '#9B1C15',
+    backgroundColor: '#FCE8E6',
+    borderRadius: 10,
+    padding: 12,
+    marginTop: 12,
+  },
+  saved: {
+    backgroundColor: '#E9F4ED',
+    borderRadius: 12,
+    padding: 14,
+    marginTop: 16,
+  },
+  success: { color: '#205C38', fontSize: 17, fontWeight: '700' },
+  savedName: { color: '#205C38', fontSize: 13, marginTop: 6 },
+  savedActions: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  savedAction: { flex: 1 },
+  exportButton: { marginTop: 18 },
+  progress: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 14,
+  },
+  progressText: { color: '#596579', fontSize: 13 },
+});

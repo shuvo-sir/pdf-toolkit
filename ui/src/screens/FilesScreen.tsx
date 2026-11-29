@@ -74,9 +74,6 @@ export function FilesScreen({
   };
 
   const selectedFiles = files.filter((file) => selectedUris.includes(file.uri));
-  const canShareSelected =
-    selectedFiles.length <= 1 ||
-    selectedFiles.every((file) => file.mimeType === 'application/pdf');
   const totalBytes = files.reduce((total, file) => total + file.sizeBytes, 0);
 
   const shareSelected = async () => {
@@ -84,7 +81,7 @@ export function FilesScreen({
       await shareSavedFiles(selectedFiles.map((file) => file.uri));
       setSelectedUris([]);
     } catch (reason) {
-      showFileError(reason, 'share PDFs');
+      showFileError(reason, 'share files');
     }
   };
 
@@ -213,7 +210,6 @@ export function FilesScreen({
             <Pressable
               accessibilityRole="button"
               style={styles.actionButton}
-              disabled={!canShareSelected}
               onPress={() => void shareSelected()}
             >
               <MaterialCommunityIcons
@@ -221,9 +217,7 @@ export function FilesScreen({
                 size={22}
                 color="#2457D6"
               />
-              <Text style={[styles.actionLabel, !canShareSelected && styles.disabledLabel]}>
-                {canShareSelected ? 'Share' : 'Share one image at a time'}
-              </Text>
+              <Text style={styles.actionLabel}>Share</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
@@ -252,7 +246,8 @@ export function FilesScreen({
             color="#8792A5"
           />
           <Text style={styles.emptyText}>
-            No files yet. Merge or split a PDF, or export PDF pages as images.
+            No files yet. Merge or split PDFs, convert PDF pages to images, or
+            create a PDF from images.
           </Text>
         </View>
       ) : (
@@ -422,6 +417,5 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   actionLabel: { color: '#2457D6', fontSize: 13, fontWeight: '700' },
-  disabledLabel: { color: '#8792A5' },
   deleteLabel: { color: '#DC2626' },
 });
