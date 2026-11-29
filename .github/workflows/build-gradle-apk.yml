@@ -1,0 +1,97 @@
+name: Build Android APK with Gradle
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install dependencies
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          npm ci
+
+      - name: Generate Android project
+        run: |
+          cd "$GITHUB_WORKSPACE/ui"
+          npx expo prebuild --platform android --no-install
+
+      - name: Use debug signing for release build
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          import sys
+
+          gradle_file = Path("ui/android/app/build.gradle")
+          text = gradle_file.read_text()
+
+          if not re.search(r"signingConfigs\s*\{[\s\S]*?\bdebug\s*\{", text):
+              sys.exit("Expected the generated debug signing config in build.gradle")
+
+          build_types_match = re.search(r"\bbuildTypes\s*\{", text)
+          if build_types_match is None:
+              sys.exit("Could not find buildTypes in build.gradle")
+
+          release_match = re.search(r"\brelease\s*\{", text[build_types_match.end():])
+          if release_match is None:
+              sys.exit("Could not find buildTypes.release in build.gradle")
+
+          release_start = build_types_match.end() + release_match.start()
+          opening_brace = text.find("{", release_start, release_start + release_match.end() - release_match.start())
+          depth = 1
+          closing_brace = opening_brace + 1
+          while closing_brace < len(text) and depth:
+              if text[closing_brace] == "{":
+                  depth += 1
+              elif text[closing_brace] == "}":
+                  depth -= 1
+              closing_brace += 1
+
+          if depth:
+              sys.exit("Could not find the end of buildTypes.release in build.gradle")
+
+          release_block = text[opening_brace + 1:closing_brace - 1]
+          signing_line = "            signingConfig signingConfigs.debug"
+          if re.search(r"(?m)^\s*signingConfig\s+signingConfigs\.\w+\s*$", release_block):
+              release_block = re.sub(
+                  r"(?m)^\s*signingConfig\s+signingConfigs\.\w+\s*$",
+                  signing_line,
+                  release_block,
+                  count=1,
+              )
+          else:
+              release_block = "\n" + signing_line + release_block
+
+          text = text[:opening_brace + 1] + release_block + text[closing_brace - 1:]
+          gradle_file.write_text(text)
+          PY
+
+      - name: Build release APK
+        run: |
+          cd "$GITHUB_WORKSPACE/ui/android"
+          chmod +x gradlew
+          ./gradlew assembleRelease
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release
+          path: ui/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 30

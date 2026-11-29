@@ -64,6 +64,8 @@ Anything else → **ask first**.
 | 9 | Password protect/unlock (needs native module) | ⬜ deferred |
 | 10 | PDF → Word (.docx) — may need backend | ⬜ deferred |
 
+Sprint 1.7: GitHub Actions APK builds (workaround for EAS quota). 3 workflows: Gradle (no quota), EAS preview, EAS dev client.
+
 **Post-launch:** PDF editing (add text annotations, fill form fields) — premium
 tier, requires a dev build (pdf-lib editing in native context or a native editor
 library). Deferred until after Sprint 3.
