@@ -211,6 +211,25 @@ library). Deferred until after Sprint 3.
 - **Smallest working implementation first.** Add features only when asked.
 - When the sprint is done, **stop and wait** for confirmation before continuing.
 
+**Native module prohibition (HARD RULE):**
+Do NOT create, add, or modify any file under `ui/modules/*`, add
+`expo.plugins` entries for custom native modules, or write Kotlin/
+Java code without EXPLICIT user approval in the current message.
+Kotlin code cannot be compiled in this environment, so any custom
+native module is by definition untested and will likely break the
+build.
+
+If a feature seems to need native code, propose it as a message
+describing:
+- What the feature does
+- Why Expo/JS libraries cannot do it
+- Estimated Kotlin LOC
+- That it will require blind deployment (likely multiple failed builds)
+
+Then STOP and wait for approval. Approval must include the words
+"I approve adding a native module" — not implied consent from a
+multiple-choice question.
+
 Daily iteration loop:
 1. JS-only changes: `cd ui && npx expo start` (use Expo Go)
 2. Native features (new packages): trigger `build-dev-client-gradle.yml`
@@ -312,3 +331,16 @@ EAS reserved for Play Store production release only.
 **Consequence:** Debug-keystore signing for both. For local testing
 and internal sharing, fine. For Play Store, EAS production profile
 with proper keystore.
+
+### ADR-009: No custom native modules
+**Status:** Accepted (following two failed attempts)
+**Context:** Two custom Kotlin modules (pdf-multi-share, scan-editor)
+were added without compile verification because the dev environment
+has no Gradle/Android SDK. Both broke the build. `expo-document-scanner`
+(ML Kit) already provides a complete editor. expo-image-manipulator
+covers JS-side image processing needs.
+**Decision:** No custom native modules unless absolutely blocking.
+Prefer: (a) existing Expo modules, (b) pure JS libraries, (c) hosting
+a real Android build environment locally before touching Kotlin.
+**Consequence:** Slower to add bleeding-edge native features, but
+every sprint ends with a working build.
