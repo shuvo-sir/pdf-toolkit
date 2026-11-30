@@ -12,7 +12,9 @@ import { MergePdfScreen } from '../screens/MergePdfScreen';
 import { PdfViewerScreen } from '../screens/PdfViewerScreen';
 
 export type RootTabParamList = {
-  MergePdf: undefined;
+  MergePdf:
+    | { scannerProjectId?: string; scannerProjectLoadId?: number }
+    | undefined;
   Files: undefined;
 };
 

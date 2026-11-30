@@ -1,12 +1,13 @@
 import { degrees, PDFDocument, rgb } from 'pdf-lib';
 import type { ImageInput } from './imagePicker';
+import type { ScannerPageSize } from './scannerProjects';
 
 const A4_WIDTH = 595.28;
 const A4_HEIGHT = 841.89;
 const PAGE_MARGIN = 28;
 
 /**
- * Creates one white A4 page per image in the supplied review order.
+ * Creates one page per image in the supplied review order and selected size.
  *
  * @param images Ordered images with their requested rotations, zoom, and position.
  * @param onProgress Called after each image is embedded.
@@ -16,6 +17,7 @@ const PAGE_MARGIN = 28;
 export async function createImagePdf(
   images: ImageInput[],
   onProgress?: (done: number, total: number) => void,
+  pageSize: ScannerPageSize = 'a4',
 ): Promise<Uint8Array> {
   if (images.length === 0) throw new Error('Choose at least one image.');
 
@@ -36,15 +38,6 @@ export async function createImagePdf(
         imageInput.mimeType === 'image/png'
           ? await output.embedPng(imageBytes)
           : await output.embedJpg(imageBytes);
-      const page = output.addPage([A4_WIDTH, A4_HEIGHT]);
-      page.drawRectangle({
-        x: 0,
-        y: 0,
-        width: A4_WIDTH,
-        height: A4_HEIGHT,
-        color: rgb(1, 1, 1),
-      });
-
       const clockwiseRotation =
         ((imageInput.rotation % 360) + 360) % 360;
       const pdfRotation = (360 - clockwiseRotation) % 360;
@@ -53,15 +46,29 @@ export async function createImagePdf(
       const naturalSize = embedded.size();
       const visibleWidth = isSideways ? naturalSize.height : naturalSize.width;
       const visibleHeight = isSideways ? naturalSize.width : naturalSize.height;
+      const pageWidth = pageSize === 'a4' ? A4_WIDTH : visibleWidth;
+      const pageHeight = pageSize === 'a4' ? A4_HEIGHT : visibleHeight;
+      const page = output.addPage([pageWidth, pageHeight]);
+      if (pageSize === 'a4') {
+        page.drawRectangle({
+          x: 0,
+          y: 0,
+          width: pageWidth,
+          height: pageHeight,
+          color: rgb(1, 1, 1),
+        });
+      }
+
+      const margin = pageSize === 'a4' ? PAGE_MARGIN : 0;
       const scale = Math.min(
-        (A4_WIDTH - PAGE_MARGIN * 2) / visibleWidth,
-        (A4_HEIGHT - PAGE_MARGIN * 2) / visibleHeight,
+        (pageWidth - margin * 2) / visibleWidth,
+        (pageHeight - margin * 2) / visibleHeight,
       );
       const zoomedScale = scale * imageInput.zoomScale;
       const fittedWidth = visibleWidth * zoomedScale;
       const fittedHeight = visibleHeight * zoomedScale;
-      const centerX = A4_WIDTH * (0.5 + imageInput.offsetX);
-      const centerY = A4_HEIGHT * (0.5 - imageInput.offsetY);
+      const centerX = pageWidth * (0.5 + imageInput.offsetX);
+      const centerY = pageHeight * (0.5 - imageInput.offsetY);
 
       let x = centerX - fittedWidth / 2;
       let y = centerY - fittedHeight / 2;

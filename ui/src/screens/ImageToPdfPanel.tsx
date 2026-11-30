@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
+  Modal,
   PanResponder,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
   type GestureResponderEvent,
   type LayoutChangeEvent,
@@ -16,37 +18,67 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ActionButton } from '../components/ActionButton';
 import { useImageToPdf } from '../hooks/useImageToPdf';
 import type { ImageInput } from '../services/imagePicker';
+import { MAX_DOCUMENT_PAGES } from '../services/scannerPageStorage';
+import type { ScannerPageSize } from '../services/scannerProjects';
 
 interface ImageToPdfPanelProps {
   onViewFiles: () => void;
   onBusyChange: (isBusy: boolean) => void;
+  projectId?: string;
+  projectLoadId?: number;
+  onClearProject: () => void;
 }
 
 const A4_RATIO = 595.28 / 841.89;
 
-/** Reviews ordered image previews before creating an A4 image-to-PDF document. */
+/** Scans, reviews, and saves editable document-scanner projects. */
 export function ImageToPdfPanel({
   onViewFiles,
   onBusyChange,
+  projectId,
+  projectLoadId,
+  onClearProject,
 }: ImageToPdfPanelProps) {
-  const imagePdf = useImageToPdf();
+  const imagePdf = useImageToPdf(projectId, projectLoadId);
   const [isReordering, setIsReordering] = useState(false);
   const [isCompactOrder, setIsCompactOrder] = useState(false);
+  const [isReviewing, setIsReviewing] = useState(Boolean(projectId));
+  const [isNameDialogVisible, setIsNameDialogVisible] = useState(false);
+  const [documentName, setDocumentName] = useState('');
 
   useEffect(() => {
     onBusyChange(
-      imagePdf.isPicking || imagePdf.isScanning || imagePdf.isExporting,
+      imagePdf.isPicking ||
+        imagePdf.isScanning ||
+        imagePdf.isExporting ||
+        imagePdf.isLoadingProject,
     );
   }, [
     imagePdf.isPicking,
     imagePdf.isScanning,
     imagePdf.isExporting,
+    imagePdf.isLoadingProject,
     onBusyChange,
   ]);
 
   useEffect(() => {
     if (imagePdf.images.length === 0) setIsCompactOrder(false);
   }, [imagePdf.images.length]);
+
+  useEffect(() => {
+    if (projectId) setIsReviewing(true);
+  }, [projectId, projectLoadId]);
+
+  const beginPdfCreation = () => {
+    setDocumentName(`Document ${new Date().toLocaleDateString()}`);
+    setIsNameDialogVisible(true);
+  };
+  const confirmPdfCreation = () => {
+    const name = documentName.trim();
+    if (!name) return;
+    setIsNameDialogVisible(false);
+    void imagePdf.createAndSave(name);
+  };
 
   return (
     <View style={styles.container}>
@@ -55,42 +87,142 @@ export function ImageToPdfPanel({
         contentContainerStyle={styles.content}
         scrollEnabled={!isReordering}
       >
-        <Text style={styles.title}>Image to PDF</Text>
+        <Text style={styles.title}>Document Scanner</Text>
         <Text style={styles.description}>
-          Scan document pages with your camera or select JPG or PNG images,
-          review each A4 page, then save them together as one PDF. Pinch to zoom
-          and drag to position each image on its A4 page. Hold a preview to
-          switch to the reorder list.
+          {isReviewing
+            ? 'Review and arrange your pages. Pinch to zoom, drag to position, and choose a page size for the whole PDF.'
+            : 'Scan document pages with your camera. Your pages will open in review when scanning is complete.'}
         </Text>
 
-        <ActionButton
-          title={imagePdf.isPicking ? 'Choosing images…' : 'Choose JPG/PNG images'}
-          onPress={() => void imagePdf.addImages()}
-          disabled={
-            imagePdf.isPicking || imagePdf.isScanning || imagePdf.isExporting
-          }
-          secondary
-        />
-        <View style={styles.scanButton}>
-          <ActionButton
-            title={imagePdf.isScanning ? 'Scanning document…' : 'Scan Document'}
-            onPress={() => void imagePdf.scanDocuments()}
-            disabled={
-              imagePdf.isPicking || imagePdf.isScanning || imagePdf.isExporting
-            }
-          />
-        </View>
-        <Text style={styles.limit}>
-          Up to 50 MB per PDF.
-        </Text>
-
-        {imagePdf.notice ? (
+        {isReviewing && imagePdf.notice ? (
           <Text accessibilityLiveRegion="polite" style={styles.notice}>
             {imagePdf.notice}
           </Text>
         ) : null}
-        {imagePdf.images.length > 0 ? (
+        {!isReviewing && !imagePdf.savedFile ? (
+          <ActionButton
+            title={imagePdf.isScanning ? 'Scanning document…' : 'Scan Document'}
+            onPress={() =>
+              void imagePdf.scanDocuments().then((scanned) => {
+                if (scanned) setIsReviewing(true);
+              })
+            }
+            disabled={
+              imagePdf.isPicking ||
+              imagePdf.isScanning ||
+              imagePdf.isExporting ||
+              imagePdf.isLoadingProject
+            }
+          />
+        ) : null}
+        {isReviewing && !imagePdf.savedFile ? (
+          <View style={styles.reviewActions}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Scan Document"
+              accessibilityState={{
+                disabled:
+                  imagePdf.isLoadingProject ||
+                  imagePdf.isPicking ||
+                  imagePdf.isScanning ||
+                  imagePdf.isExporting ||
+                  imagePdf.images.length >= MAX_DOCUMENT_PAGES,
+              }}
+              disabled={
+                imagePdf.isLoadingProject ||
+                imagePdf.isPicking ||
+                imagePdf.isScanning ||
+                imagePdf.isExporting ||
+                imagePdf.images.length >= MAX_DOCUMENT_PAGES
+              }
+              onPress={() => void imagePdf.scanDocuments()}
+              style={({ pressed }) => [
+                styles.reviewAction,
+                (imagePdf.isScanning ||
+                  imagePdf.isLoadingProject ||
+                  imagePdf.images.length >= MAX_DOCUMENT_PAGES) &&
+                  styles.disabledReviewAction,
+                pressed && styles.pressedReviewAction,
+              ]}
+            >
+              <MaterialCommunityIcons
+                name="scanner"
+                size={21}
+                color="#2457D6"
+              />
+              <Text style={styles.reviewActionLabel}>
+                {imagePdf.isScanning ? 'Scanning…' : 'Scan Document'}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Add from Gallery"
+              accessibilityState={{
+                disabled:
+                  imagePdf.isLoadingProject ||
+                  imagePdf.isPicking ||
+                  imagePdf.isScanning ||
+                  imagePdf.isExporting ||
+                  imagePdf.images.length >= MAX_DOCUMENT_PAGES,
+              }}
+              disabled={
+                imagePdf.isLoadingProject ||
+                imagePdf.isPicking ||
+                imagePdf.isScanning ||
+                imagePdf.isExporting ||
+                imagePdf.images.length >= MAX_DOCUMENT_PAGES
+              }
+              onPress={() => void imagePdf.addImagesFromGallery()}
+              style={({ pressed }) => [
+                styles.reviewAction,
+                (imagePdf.isPicking ||
+                  imagePdf.isLoadingProject ||
+                  imagePdf.images.length >= MAX_DOCUMENT_PAGES) &&
+                  styles.disabledReviewAction,
+                pressed && styles.pressedReviewAction,
+              ]}
+            >
+              <MaterialCommunityIcons
+                name="image-multiple-outline"
+                size={21}
+                color="#2457D6"
+              />
+              <Text style={styles.reviewActionLabel}>
+                {imagePdf.isPicking ? 'Opening gallery…' : 'Add from Gallery'}
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
+        {imagePdf.images.length > 0 && isReviewing ? (
           <>
+            <Text style={styles.pageSizeLabel}>Page size for this PDF</Text>
+            <View style={styles.pageSizeOptions}>
+              {(['a4', 'original'] as ScannerPageSize[]).map((size) => (
+                <Pressable
+                  key={size}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: imagePdf.pageSize === size }}
+                  onPress={() => imagePdf.choosePageSize(size)}
+                  disabled={imagePdf.isExporting}
+                  style={[
+                    styles.pageSizeOption,
+                    imagePdf.pageSize === size && styles.selectedPageSize,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.pageSizeOptionText,
+                      imagePdf.pageSize === size && styles.selectedPageSizeText,
+                    ]}
+                  >
+                    {size === 'a4' ? 'A4' : 'Original'}
+                  </Text>
+                  <Text style={styles.pageSizeDescription}>
+                    {size === 'a4' ? 'White A4 pages' : 'Match each image'}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>
                 {isCompactOrder ? 'Reorder pages' : 'Review pages'}
@@ -103,7 +235,7 @@ export function ImageToPdfPanel({
               style={styles.viewModeButton}
             >
               <Text style={styles.viewModeLabel}>
-                {isCompactOrder ? 'Back to A4 previews' : 'Open reorder list'}
+                {isCompactOrder ? 'Back to page previews' : 'Open reorder list'}
               </Text>
             </Pressable>
             {isCompactOrder ? (
@@ -134,20 +266,31 @@ export function ImageToPdfPanel({
                   onRemove={imagePdf.removeImage}
                   onRequestCompactOrder={() => setIsCompactOrder(true)}
                   onPreviewError={imagePdf.reportPreviewError}
+                  selectedPageSize={imagePdf.pageSize}
                 />
               )
             ))}
           </>
-        ) : (
+        ) : isReviewing &&
+          imagePdf.images.length === 0 &&
+          !imagePdf.savedFile &&
+          !imagePdf.isLoadingProject ? (
           <View style={styles.empty}>
             <MaterialCommunityIcons
               name="image-multiple-outline"
               size={42}
               color="#8792A5"
             />
-            <Text style={styles.emptyText}>No images selected yet.</Text>
+            <Text style={styles.emptyText}>No pages added yet.</Text>
           </View>
-        )}
+        ) : null}
+
+        {imagePdf.isLoadingProject ? (
+          <View style={styles.progress}>
+            <ActivityIndicator color="#2457D6" />
+            <Text style={styles.progressText}>Opening recent document…</Text>
+          </View>
+        ) : null}
 
         {imagePdf.error ? (
           <Text accessibilityRole="alert" style={styles.error}>
@@ -156,20 +299,25 @@ export function ImageToPdfPanel({
         ) : null}
         {imagePdf.savedFile ? (
           <View style={styles.saved}>
-            <Text style={styles.success}>Saved to My Files</Text>
+            <Text style={styles.success}>Document saved</Text>
             <Text numberOfLines={1} style={styles.savedName}>
               {imagePdf.savedFile.name}
             </Text>
             <View style={styles.savedActions}>
               <View style={styles.savedAction}>
-                <ActionButton title="View My Files" onPress={onViewFiles} />
+                <ActionButton
+                  title="View Recent Documents"
+                  onPress={onViewFiles}
+                />
               </View>
               <View style={styles.savedAction}>
                 <ActionButton
-                  title="Create another"
+                  title="Scan Document Again"
                   onPress={() => {
                     imagePdf.reset();
                     setIsCompactOrder(false);
+                    setIsReviewing(false);
+                    onClearProject();
                   }}
                   secondary
                 />
@@ -178,7 +326,7 @@ export function ImageToPdfPanel({
           </View>
         ) : null}
 
-        {imagePdf.images.length > 0 ? (
+        {isReviewing && imagePdf.images.length > 0 ? (
           <View style={styles.exportButton}>
             <ActionButton
               title={
@@ -188,11 +336,12 @@ export function ImageToPdfPanel({
                     ? `Creating PDF ${imagePdf.exportProgress.done}/${imagePdf.exportProgress.total}…`
                     : `Create PDF · ${imagePdf.images.length} ${imagePdf.images.length === 1 ? 'page' : 'pages'}`
               }
-              onPress={() => void imagePdf.createAndSave()}
+              onPress={beginPdfCreation}
               disabled={
                 imagePdf.isPicking ||
                 imagePdf.isScanning ||
                 imagePdf.isExporting ||
+                imagePdf.isLoadingProject ||
                 imagePdf.images.length === 0
               }
             />
@@ -204,11 +353,53 @@ export function ImageToPdfPanel({
             <Text style={styles.progressText}>
               {imagePdf.isSaving
                 ? 'Saving PDF to My Files…'
-                : 'Preparing one A4 page per image…'}
+                : imagePdf.pageSize === 'a4'
+                  ? 'Preparing one A4 page per image…'
+                  : 'Preparing image-sized pages…'}
             </Text>
           </View>
         ) : null}
       </ScrollView>
+      <Modal
+        visible={isNameDialogVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsNameDialogVisible(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.nameDialog}>
+            <Text style={styles.dialogTitle}>Name your PDF</Text>
+            <TextInput
+              accessibilityLabel="PDF name"
+              autoFocus
+              value={documentName}
+              onChangeText={setDocumentName}
+              onSubmitEditing={confirmPdfCreation}
+              returnKeyType="done"
+              style={styles.nameInput}
+              placeholder="Document name"
+              maxLength={100}
+            />
+            <View style={styles.dialogActions}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setIsNameDialogVisible(false)}
+                style={styles.dialogButton}
+              >
+                <Text style={styles.cancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={confirmPdfCreation}
+                disabled={!documentName.trim()}
+                style={styles.dialogButton}
+              >
+                <Text style={styles.saveText}>Create PDF</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -223,6 +414,7 @@ function ImageReviewCard({
   onRemove,
   onRequestCompactOrder,
   onPreviewError,
+  selectedPageSize,
 }: {
   image: ImageInput;
   index: number;
@@ -236,6 +428,7 @@ function ImageReviewCard({
   onRemove: (id: string) => void;
   onRequestCompactOrder: () => void;
   onPreviewError: (name: string) => void;
+  selectedPageSize: ScannerPageSize;
 }) {
   const [pageSize, setPageSize] = useState({ width: 0, height: 0 });
   const imageRef = useRef(image);
@@ -272,9 +465,10 @@ function ImageReviewCard({
       current.rotation === 90 || current.rotation === 270;
     const visibleWidth = isCurrentImageSideways ? current.height : current.width;
     const visibleHeight = isCurrentImageSideways ? current.width : current.height;
+    const inset = selectedPageSize === 'a4' ? 24 : 0;
     const baseScale = Math.min(
-      (size.width - 24) / visibleWidth,
-      (size.height - 24) / visibleHeight,
+      (size.width - inset) / visibleWidth,
+      (size.height - inset) / visibleHeight,
     );
     const displayWidth = visibleWidth * baseScale * boundedZoomScale;
     const displayHeight = visibleHeight * baseScale * boundedZoomScale;
@@ -444,8 +638,10 @@ function ImageReviewCard({
   const baseScale =
     pageSize.width > 0 && pageSize.height > 0
       ? Math.min(
-          (pageSize.width - 24) / visibleWidth,
-          (pageSize.height - 24) / visibleHeight,
+          (pageSize.width - (selectedPageSize === 'a4' ? 24 : 0)) /
+            visibleWidth,
+          (pageSize.height - (selectedPageSize === 'a4' ? 24 : 0)) /
+            visibleHeight,
         )
       : 0;
   const zoomedScale = baseScale * image.zoomScale;
@@ -461,7 +657,18 @@ function ImageReviewCard({
       </Text>
       <View
         ref={pageRef}
-        style={styles.a4Page}
+        style={[
+          styles.a4Page,
+          {
+            aspectRatio:
+              selectedPageSize === 'a4'
+                ? A4_RATIO
+                : visibleWidth / visibleHeight,
+            backgroundColor:
+              selectedPageSize === 'a4' ? '#FFFFFF' : '#F6F8FC',
+            borderWidth: selectedPageSize === 'a4' ? 1 : 0,
+          },
+        ]}
         onLayout={onPageLayout}
         onTouchStart={beginLongPress}
         onTouchMove={onTouchMove}
@@ -688,8 +895,50 @@ const styles = StyleSheet.create({
   content: { padding: 20, paddingBottom: 36 },
   title: { color: '#17233B', fontSize: 28, fontWeight: '800', marginBottom: 8 },
   description: { color: '#596579', fontSize: 15, lineHeight: 22, marginBottom: 16 },
-  limit: { color: '#687385', fontSize: 12, marginTop: 10 },
-  scanButton: { marginTop: 10 },
+  reviewActions: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 4,
+    marginBottom: 8,
+  },
+  reviewAction: {
+    flex: 1,
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingHorizontal: 8,
+    backgroundColor: '#E8EEFC',
+    borderRadius: 12,
+  },
+  disabledReviewAction: { opacity: 0.45 },
+  pressedReviewAction: { opacity: 0.75 },
+  reviewActionLabel: {
+    color: '#1C3F9B',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  pageSizeLabel: {
+    color: '#17233B',
+    fontSize: 15,
+    fontWeight: '700',
+    marginTop: 18,
+    marginBottom: 8,
+  },
+  pageSizeOptions: { flexDirection: 'row', gap: 10 },
+  pageSizeOption: {
+    flex: 1,
+    padding: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#DDE2EA',
+  },
+  selectedPageSize: { borderColor: '#2457D6', backgroundColor: '#EEF3FF' },
+  pageSizeOptionText: { color: '#17233B', fontSize: 14, fontWeight: '700' },
+  selectedPageSizeText: { color: '#1C3F9B' },
+  pageSizeDescription: { color: '#687385', fontSize: 11, marginTop: 4 },
   notice: {
     color: '#596579',
     backgroundColor: '#EEF1F6',
@@ -810,4 +1059,34 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   progressText: { color: '#596579', fontSize: 13 },
+  modalBackdrop: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: 24,
+    backgroundColor: 'rgba(17, 26, 43, 0.45)',
+  },
+  nameDialog: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 20,
+  },
+  dialogTitle: { color: '#17233B', fontSize: 20, fontWeight: '700' },
+  nameInput: {
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: '#CBD3E1',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    marginTop: 16,
+    color: '#17233B',
+  },
+  dialogActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 18,
+    marginTop: 18,
+  },
+  dialogButton: { paddingVertical: 8, paddingHorizontal: 4 },
+  cancelText: { color: '#687385', fontWeight: '600' },
+  saveText: { color: '#2457D6', fontWeight: '700' },
 });

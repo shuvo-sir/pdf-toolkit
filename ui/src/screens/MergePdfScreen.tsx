@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -19,6 +19,7 @@ import { SplitPdfPanel } from './SplitPdfPanel';
 /** Presents the PDF merge, split, and image conversion tools. */
 export function MergePdfScreen({
   navigation,
+  route,
 }: RootTabScreenProps<'MergePdf'>) {
   const [mode, setMode] = useState<
     'merge' | 'split' | 'image' | 'image-to-pdf'
@@ -33,6 +34,9 @@ export function MergePdfScreen({
     (isBusy: boolean) => setImageToPdfBusy(isBusy),
     [],
   );
+  useEffect(() => {
+    if (route.params?.scannerProjectId) setMode('image-to-pdf');
+  }, [route.params?.scannerProjectId]);
   const isModeSwitchDisabled = imageExporting || imageToPdfBusy;
   const {
     files,
@@ -116,7 +120,7 @@ export function MergePdfScreen({
               mode === 'image-to-pdf' && styles.activeModeLabel,
             ]}
           >
-            Image → PDF
+            Document Scanner
           </Text>
         </Pressable>
       </View>
@@ -241,6 +245,14 @@ export function MergePdfScreen({
         <ImageToPdfPanel
           onViewFiles={() => navigation.navigate('Files')}
           onBusyChange={handleImageToPdfBusyChange}
+          projectId={route.params?.scannerProjectId}
+          projectLoadId={route.params?.scannerProjectLoadId}
+          onClearProject={() =>
+            navigation.setParams({
+              scannerProjectId: undefined,
+              scannerProjectLoadId: undefined,
+            })
+          }
         />
       </View>
     </SafeAreaView>

@@ -1,15 +1,30 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   pickImageFiles,
   type ImageInput,
 } from '../services/imagePicker';
 import { scanDocumentPages } from '../services/documentScanner';
 import { createImagePdf } from '../services/imageToPdf';
-import { saveImagePdfBytes, type SavedFile } from '../services/localFiles';
+import {
+  normalizePdfName,
+  saveNamedImagePdfBytes,
+  type SavedFile,
+} from '../services/localFiles';
+import {
+  loadScannerProject,
+  saveScannerProject,
+  type ScannerPageSize,
+} from '../services/scannerProjects';
 
 /** Owns image selection, review edits, PDF generation, and save feedback. */
-export function useImageToPdf() {
+export function useImageToPdf(
+  projectId?: string,
+  projectLoadId?: number,
+) {
   const [images, setImages] = useState<ImageInput[]>([]);
+  const [pageSize, setPageSize] = useState<ScannerPageSize>('a4');
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
+  const [isLoadingProject, setIsLoadingProject] = useState(false);
   const [isPicking, setIsPicking] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -19,8 +34,37 @@ export function useImageToPdf() {
   const [notice, setNotice] = useState<string | null>(null);
   const [savedFile, setSavedFile] = useState<SavedFile | null>(null);
 
-  async function addImages(): Promise<void> {
-    if (isPicking || isScanning || isExporting) return;
+  useEffect(() => {
+    if (!projectId) return;
+    let isCurrent = true;
+    setIsLoadingProject(true);
+    setImages([]);
+    setActiveProjectId(null);
+    setPageSize('a4');
+    setError(null);
+    setNotice(null);
+    setSavedFile(null);
+    void loadScannerProject(projectId)
+      .then((project) => {
+        if (!isCurrent) return;
+        setImages(project.images);
+        setPageSize(project.pageSize);
+        setActiveProjectId(project.id);
+      })
+      .catch((reason: unknown) => {
+        if (!isCurrent) return;
+        setError(toUserMessage(reason, 'Could not open this recent document.'));
+      })
+      .finally(() => {
+        if (isCurrent) setIsLoadingProject(false);
+      });
+    return () => {
+      isCurrent = false;
+    };
+  }, [projectId, projectLoadId]);
+
+  async function addImagesFromGallery(): Promise<boolean> {
+    if (isPicking || isScanning || isExporting || isLoadingProject) return false;
     setIsPicking(true);
     setError(null);
     setNotice(null);
@@ -29,18 +73,22 @@ export function useImageToPdf() {
       const selected = await pickImageFiles(images);
       if (selected === null) {
         setNotice('Image selection was cancelled. No changes were made.');
+        return false;
       } else if (selected.length > 0) {
         setImages((current) => [...current, ...selected]);
+        return true;
       }
+      return false;
     } catch (reason) {
-      setError(toUserMessage(reason));
+      setError(toGalleryError(reason));
+      return false;
     } finally {
       setIsPicking(false);
     }
   }
 
-  async function scanDocuments(): Promise<void> {
-    if (isPicking || isScanning || isExporting) return;
+  async function scanDocuments(): Promise<boolean> {
+    if (isPicking || isScanning || isExporting || isLoadingProject) return false;
     setIsScanning(true);
     setError(null);
     setNotice(null);
@@ -50,6 +98,7 @@ export function useImageToPdf() {
       if (scanned.length > 0) {
         setImages((current) => [...current, ...scanned]);
       }
+      return true;
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : '';
       if (/cancel/i.test(message)) {
@@ -57,6 +106,7 @@ export function useImageToPdf() {
       } else {
         setError(toUserMessage(reason, 'Could not scan documents. Please try again.'));
       }
+      return false;
     } finally {
       setIsScanning(false);
     }
@@ -117,12 +167,25 @@ export function useImageToPdf() {
     setSavedFile(null);
   }
 
+  function choosePageSize(nextPageSize: ScannerPageSize): void {
+    setPageSize(nextPageSize);
+    setSavedFile(null);
+  }
+
   function reportPreviewError(name: string): void {
     setError(`Could not preview ${name}. Please choose a readable JPG or PNG.`);
   }
 
-  async function createAndSave(): Promise<void> {
-    if (images.length === 0 || isPicking || isScanning || isExporting) return;
+  async function createAndSave(name: string): Promise<void> {
+    if (
+      images.length === 0 ||
+      isPicking ||
+      isScanning ||
+      isExporting ||
+      isLoadingProject
+    ) {
+      return;
+    }
     setIsExporting(true);
     setIsSaving(false);
     setError(null);
@@ -130,11 +193,30 @@ export function useImageToPdf() {
     setSavedFile(null);
     setExportProgress({ done: 0, total: images.length });
     try {
-      const pdfBytes = await createImagePdf(images, (done, total) =>
-        setExportProgress({ done, total }),
+      const projectId =
+        activeProjectId ??
+        `scanner-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const normalizedName = normalizePdfName(name);
+      const pdfName = `${normalizedName}.pdf`;
+      const project = await saveScannerProject({
+        id: projectId,
+        name: normalizedName,
+        pdfName,
+        modifiedMs: Date.now(),
+        pageSize,
+        images,
+      });
+      setActiveProjectId(project.id);
+      const pdfBytes = await createImagePdf(
+        images,
+        (done, total) => setExportProgress({ done, total }),
+        pageSize,
       );
       setIsSaving(true);
-      setSavedFile(await saveImagePdfBytes(pdfBytes));
+      const savedFile = await saveNamedImagePdfBytes(pdfBytes, normalizedName);
+      await saveScannerProject({ ...project, pdfName: savedFile.name });
+      setSavedFile(savedFile);
+      setImages([]);
     } catch (reason) {
       setError(toUserMessage(reason));
     } finally {
@@ -145,6 +227,8 @@ export function useImageToPdf() {
 
   function reset(): void {
     setImages([]);
+    setPageSize('a4');
+    setActiveProjectId(null);
     setError(null);
     setNotice(null);
     setSavedFile(null);
@@ -153,6 +237,8 @@ export function useImageToPdf() {
 
   return {
     images,
+    pageSize,
+    isLoadingProject,
     isPicking,
     isScanning,
     isExporting,
@@ -161,16 +247,28 @@ export function useImageToPdf() {
     error,
     notice,
     savedFile,
-    addImages,
+    addImagesFromGallery,
     scanDocuments,
     moveImageTo,
     rotateImage,
     setImageTransform,
     removeImage,
+    choosePageSize,
     reportPreviewError,
     createAndSave,
     reset,
   };
+}
+
+function toGalleryError(reason: unknown): string {
+  const message = reason instanceof Error ? reason.message : '';
+  if (/permission|denied|not authorized/i.test(message)) {
+    return 'Photo access was denied. Allow photo access in Settings and try again.';
+  }
+  return toUserMessage(
+    reason,
+    'Could not open the gallery. Check photo access and try again.',
+  );
 }
 
 function toUserMessage(

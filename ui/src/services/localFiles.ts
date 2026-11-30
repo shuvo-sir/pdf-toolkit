@@ -49,6 +49,27 @@ export async function saveImagePdfBytes(bytes: Uint8Array): Promise<SavedFile> {
   return savePdfBytes(bytes, 'image-to-pdf');
 }
 
+/** Saves an image-generated PDF using a user-provided document name. */
+export async function saveNamedImagePdfBytes(
+  bytes: Uint8Array,
+  requestedName: string,
+): Promise<SavedFile> {
+  const baseName = normalizePdfName(requestedName);
+  return savePdfBytes(bytes, 'image-to-pdf', baseName);
+}
+
+/** Returns a filesystem-safe PDF base name or reports an empty name. */
+export function normalizePdfName(requestedName: string): string {
+  const baseName = requestedName
+    .trim()
+    .replace(/\.pdf$/i, '')
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-')
+    .replace(/[. ]+$/g, '')
+    .trim();
+  if (!baseName) throw new Error('Enter a valid PDF name.');
+  return baseName;
+}
+
 /**
  * Saves one rendered page image to Documents/PDFToolkit on Android or private storage on iOS.
  *
@@ -136,14 +157,20 @@ export async function migratePrivateFiles(): Promise<number> {
 async function savePdfBytes(
   bytes: Uint8Array,
   prefix: 'merged' | 'split' | 'image-to-pdf',
+  requestedName?: string,
 ): Promise<SavedFile> {
   if (Platform.OS === 'android') {
     let timestamp = new Date();
-    let name = `${prefix}-${formatTimestamp(timestamp)}.pdf`;
+    let name = requestedName
+      ? `${requestedName}.pdf`
+      : `${prefix}-${formatTimestamp(timestamp)}.pdf`;
     const existing = new Set((await listSavedFiles()).map((file) => file.name));
     for (let attempt = 0; existing.has(name) && attempt < 1000; attempt += 1) {
-      timestamp = new Date(timestamp.getTime() + 1000);
-      name = `${prefix}-${formatTimestamp(timestamp)}.pdf`;
+      name = requestedName
+        ? `${requestedName}-copy-${attempt + 2}.pdf`
+        : `${prefix}-${formatTimestamp(
+            new Date(timestamp.getTime() + (attempt + 1) * 1000),
+          )}.pdf`;
     }
     if (existing.has(name)) throw new Error('Could not find an available filename.');
     return saveSharedBytes(bytes, name);
@@ -153,11 +180,22 @@ async function savePdfBytes(
   try {
     const directory = new Directory(await ensureMergedDir());
     let timestamp = new Date();
-    file = new File(directory, `${prefix}-${formatTimestamp(timestamp)}.pdf`);
+    file = new File(
+      directory,
+      requestedName
+        ? `${requestedName}.pdf`
+        : `${prefix}-${formatTimestamp(timestamp)}.pdf`,
+    );
 
     for (let attempt = 0; file.exists && attempt < 1000; attempt += 1) {
-      timestamp = new Date(timestamp.getTime() + 1000);
-      file = new File(directory, `${prefix}-${formatTimestamp(timestamp)}.pdf`);
+      file = new File(
+        directory,
+        requestedName
+          ? `${requestedName}-copy-${attempt + 2}.pdf`
+          : `${prefix}-${formatTimestamp(
+              new Date(timestamp.getTime() + (attempt + 1) * 1000),
+            )}.pdf`,
+      );
     }
     if (file.exists) throw new Error('Could not find an available filename.');
 

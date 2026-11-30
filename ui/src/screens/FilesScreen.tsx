@@ -20,6 +20,10 @@ import {
   shareSavedFiles,
   type SavedFile,
 } from '../services/localFiles';
+import {
+  listScannerProjects,
+  type ScannerProjectSummary,
+} from '../services/scannerProjects';
 import type { RootTabScreenProps } from '../navigation/RootNavigator';
 
 /** Shows saved PDFs and images with their open, share, and delete actions. */
@@ -27,6 +31,7 @@ export function FilesScreen({
   navigation,
 }: RootTabScreenProps<'Files'>) {
   const [files, setFiles] = useState<SavedFile[]>([]);
+  const [recentDocuments, setRecentDocuments] = useState<ScannerProjectSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedUris, setSelectedUris] = useState<string[]>([]);
@@ -35,8 +40,12 @@ export function FilesScreen({
     if (isPullRefresh) setRefreshing(true);
     else setLoading(true);
     try {
-      const savedFiles = await listSavedFiles();
+      const [savedFiles, projects] = await Promise.all([
+        listSavedFiles(),
+        listScannerProjects(),
+      ]);
       setFiles(savedFiles);
+      setRecentDocuments(projects);
       setSelectedUris((current) =>
         current.filter((uri) => savedFiles.some((file) => file.uri === uri)),
       );
@@ -238,7 +247,7 @@ export function FilesScreen({
       ) : null}
       {loading ? (
         <ActivityIndicator style={styles.loading} size="large" color="#2457D6" />
-      ) : files.length === 0 ? (
+      ) : files.length === 0 && recentDocuments.length === 0 ? (
         <View style={styles.empty}>
           <MaterialCommunityIcons
             name="folder-open-outline"
@@ -255,6 +264,53 @@ export function FilesScreen({
           data={files}
           keyExtractor={(file) => file.uri}
           contentContainerStyle={styles.list}
+          ListHeaderComponent={
+            recentDocuments.length > 0 ? (
+              <View style={styles.recentSection}>
+                <Text style={styles.recentTitle}>Recent Documents</Text>
+                <Text style={styles.recentDescription}>
+                  Reopen a saved scanner project to edit its pages.
+                </Text>
+                {recentDocuments.map((project) => (
+                  <Pressable
+                    key={project.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Edit ${project.name}`}
+                    onPress={() =>
+                      navigation.navigate('MergePdf', {
+                        scannerProjectId: project.id,
+                        scannerProjectLoadId: Date.now(),
+                      })
+                    }
+                    style={({ pressed }) => [
+                      styles.recentRow,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <MaterialCommunityIcons
+                      name="file-document-edit-outline"
+                      size={30}
+                      color="#2457D6"
+                    />
+                    <View style={styles.fileDetails}>
+                      <Text numberOfLines={1} style={styles.fileName}>
+                        {project.name}
+                      </Text>
+                      <Text style={styles.fileMetadata}>
+                        {project.pageCount} {project.pageCount === 1 ? 'page' : 'pages'} ·{' '}
+                        {new Date(project.modifiedMs).toLocaleString()}
+                      </Text>
+                    </View>
+                    <MaterialCommunityIcons
+                      name="chevron-right"
+                      size={24}
+                      color="#8792A5"
+                    />
+                  </Pressable>
+                ))}
+              </View>
+            ) : undefined
+          }
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -392,6 +448,23 @@ const styles = StyleSheet.create({
   },
   emptyText: { color: '#687385', fontSize: 15, textAlign: 'center', marginTop: 14 },
   list: { paddingHorizontal: 16, paddingBottom: 20 },
+  recentSection: { marginBottom: 12 },
+  recentTitle: {
+    color: '#17233B',
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: 4,
+  },
+  recentDescription: { color: '#687385', fontSize: 12, marginBottom: 10 },
+  recentRow: {
+    minHeight: 68,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 8,
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
