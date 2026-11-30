@@ -3,6 +3,7 @@ import {
   pickImageFiles,
   type ImageInput,
 } from '../services/imagePicker';
+import { scanDocumentPages } from '../services/documentScanner';
 import { createImagePdf } from '../services/imageToPdf';
 import { saveImagePdfBytes, type SavedFile } from '../services/localFiles';
 
@@ -10,6 +11,7 @@ import { saveImagePdfBytes, type SavedFile } from '../services/localFiles';
 export function useImageToPdf() {
   const [images, setImages] = useState<ImageInput[]>([]);
   const [isPicking, setIsPicking] = useState(false);
+  const [isScanning, setIsScanning] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [exportProgress, setExportProgress] = useState({ done: 0, total: 0 });
@@ -18,6 +20,7 @@ export function useImageToPdf() {
   const [savedFile, setSavedFile] = useState<SavedFile | null>(null);
 
   async function addImages(): Promise<void> {
+    if (isPicking || isScanning || isExporting) return;
     setIsPicking(true);
     setError(null);
     setNotice(null);
@@ -33,6 +36,29 @@ export function useImageToPdf() {
       setError(toUserMessage(reason));
     } finally {
       setIsPicking(false);
+    }
+  }
+
+  async function scanDocuments(): Promise<void> {
+    if (isPicking || isScanning || isExporting) return;
+    setIsScanning(true);
+    setError(null);
+    setNotice(null);
+    setSavedFile(null);
+    try {
+      const scanned = await scanDocumentPages(images);
+      if (scanned.length > 0) {
+        setImages((current) => [...current, ...scanned]);
+      }
+    } catch (reason) {
+      const message = reason instanceof Error ? reason.message : '';
+      if (/cancel/i.test(message)) {
+        setNotice('Document scanning was cancelled. No changes were made.');
+      } else {
+        setError(toUserMessage(reason, 'Could not scan documents. Please try again.'));
+      }
+    } finally {
+      setIsScanning(false);
     }
   }
 
@@ -96,7 +122,7 @@ export function useImageToPdf() {
   }
 
   async function createAndSave(): Promise<void> {
-    if (images.length === 0 || isExporting) return;
+    if (images.length === 0 || isPicking || isScanning || isExporting) return;
     setIsExporting(true);
     setIsSaving(false);
     setError(null);
@@ -128,6 +154,7 @@ export function useImageToPdf() {
   return {
     images,
     isPicking,
+    isScanning,
     isExporting,
     isSaving,
     exportProgress,
@@ -135,6 +162,7 @@ export function useImageToPdf() {
     notice,
     savedFile,
     addImages,
+    scanDocuments,
     moveImageTo,
     rotateImage,
     setImageTransform,
@@ -145,7 +173,10 @@ export function useImageToPdf() {
   };
 }
 
-function toUserMessage(reason: unknown): string {
+function toUserMessage(
+  reason: unknown,
+  fallbackMessage = 'Could not create the PDF. Please try again with readable JPG or PNG images.',
+): string {
   const message = reason instanceof Error ? reason.message : '';
   if (/no space|enospc|storage|quota|disk full|not enough space/i.test(message)) {
     return 'Not enough storage to save the PDF. Free up space and try again.';
@@ -154,5 +185,5 @@ function toUserMessage(reason: unknown): string {
     return 'The images exceeded available memory. Try fewer or smaller images.';
   }
   if (message) return message;
-  return 'Could not create the PDF. Please try again with readable JPG or PNG images.';
+  return fallbackMessage;
 }

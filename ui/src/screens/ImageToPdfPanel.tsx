@@ -34,8 +34,15 @@ export function ImageToPdfPanel({
   const [isCompactOrder, setIsCompactOrder] = useState(false);
 
   useEffect(() => {
-    onBusyChange(imagePdf.isPicking || imagePdf.isExporting);
-  }, [imagePdf.isPicking, imagePdf.isExporting, onBusyChange]);
+    onBusyChange(
+      imagePdf.isPicking || imagePdf.isScanning || imagePdf.isExporting,
+    );
+  }, [
+    imagePdf.isPicking,
+    imagePdf.isScanning,
+    imagePdf.isExporting,
+    onBusyChange,
+  ]);
 
   useEffect(() => {
     if (imagePdf.images.length === 0) setIsCompactOrder(false);
@@ -50,17 +57,29 @@ export function ImageToPdfPanel({
       >
         <Text style={styles.title}>Image to PDF</Text>
         <Text style={styles.description}>
-          Select JPG or PNG images, review each A4 page, then save them together
-          as one PDF. Pinch to zoom and drag to position each image on its A4
-          page. Hold a preview to switch to the reorder list.
+          Scan document pages with your camera or select JPG or PNG images,
+          review each A4 page, then save them together as one PDF. Pinch to zoom
+          and drag to position each image on its A4 page. Hold a preview to
+          switch to the reorder list.
         </Text>
 
         <ActionButton
           title={imagePdf.isPicking ? 'Choosing images…' : 'Choose JPG/PNG images'}
           onPress={() => void imagePdf.addImages()}
-          disabled={imagePdf.isPicking || imagePdf.isExporting}
+          disabled={
+            imagePdf.isPicking || imagePdf.isScanning || imagePdf.isExporting
+          }
           secondary
         />
+        <View style={styles.scanButton}>
+          <ActionButton
+            title={imagePdf.isScanning ? 'Scanning document…' : 'Scan Document'}
+            onPress={() => void imagePdf.scanDocuments()}
+            disabled={
+              imagePdf.isPicking || imagePdf.isScanning || imagePdf.isExporting
+            }
+          />
+        </View>
         <Text style={styles.limit}>
           Up to 50 MB per PDF.
         </Text>
@@ -170,7 +189,12 @@ export function ImageToPdfPanel({
                     : `Create PDF · ${imagePdf.images.length} ${imagePdf.images.length === 1 ? 'page' : 'pages'}`
               }
               onPress={() => void imagePdf.createAndSave()}
-              disabled={imagePdf.isExporting || imagePdf.images.length === 0}
+              disabled={
+                imagePdf.isPicking ||
+                imagePdf.isScanning ||
+                imagePdf.isExporting ||
+                imagePdf.images.length === 0
+              }
             />
           </View>
         ) : null}
@@ -665,6 +689,7 @@ const styles = StyleSheet.create({
   title: { color: '#17233B', fontSize: 28, fontWeight: '800', marginBottom: 8 },
   description: { color: '#596579', fontSize: 15, lineHeight: 22, marginBottom: 16 },
   limit: { color: '#687385', fontSize: 12, marginTop: 10 },
+  scanButton: { marginTop: 10 },
   notice: {
     color: '#596579',
     backgroundColor: '#EEF1F6',
