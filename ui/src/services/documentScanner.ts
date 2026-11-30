@@ -21,6 +21,7 @@ export async function scanDocumentPages(
   const result = await scanDocument({
     quality: 0.92,
     maxNumDocuments: remainingCapacity,
+    galleryImportAllowed: true,
   });
   if (result.pages.length === 0) {
     throw new Error('No document pages were scanned.');
