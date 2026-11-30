@@ -176,6 +176,7 @@ export function ImageToPdfPanel({
               style={({ pressed }) => [
                 styles.reviewAction,
                 (imagePdf.isPicking ||
+                  imagePdf.isScanning ||
                   imagePdf.isLoadingProject ||
                   imagePdf.images.length >= MAX_DOCUMENT_PAGES) &&
                   styles.disabledReviewAction,
@@ -187,9 +188,7 @@ export function ImageToPdfPanel({
                 size={21}
                 color="#2457D6"
               />
-              <Text style={styles.reviewActionLabel}>
-                {imagePdf.isPicking ? 'Opening gallery…' : 'Add from Gallery'}
-              </Text>
+              <Text style={styles.reviewActionLabel}>Add from Gallery</Text>
             </Pressable>
           </View>
         ) : null}

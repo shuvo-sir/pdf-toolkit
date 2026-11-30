@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 import {
   pickImageFiles,
   type ImageInput,
 } from '../services/imagePicker';
 import { scanDocumentPages } from '../services/documentScanner';
+import { editScannerPages } from '../services/scanEditor';
 import { createImagePdf } from '../services/imageToPdf';
 import {
   normalizePdfName,
@@ -70,6 +72,16 @@ export function useImageToPdf(
     setNotice(null);
     setSavedFile(null);
     try {
+      if (Platform.OS === 'android') {
+        const edited = await editScannerPages(images, true);
+        if (edited === null) {
+          setNotice('Image selection was cancelled. No changes were made.');
+          return false;
+        }
+        setImages(edited);
+        return edited.length > images.length;
+      }
+
       const selected = await pickImageFiles(images);
       if (selected === null) {
         setNotice('Image selection was cancelled. No changes were made.');
@@ -95,8 +107,24 @@ export function useImageToPdf(
     setSavedFile(null);
     try {
       const scanned = await scanDocumentPages(images);
-      if (scanned.length > 0) {
-        setImages((current) => [...current, ...scanned]);
+      if (scanned.length === 0) return true;
+
+      const combined = [...images, ...scanned];
+      if (Platform.OS === 'android') {
+        try {
+          const edited = await editScannerPages(combined, false);
+          setImages(edited ?? combined);
+          if (edited === null) {
+            setNotice('Scanned pages were added without further edits.');
+          }
+        } catch (reason) {
+          setImages(combined);
+          setError(
+            toUserMessage(reason, 'Could not open the page editor.'),
+          );
+        }
+      } else {
+        setImages(combined);
       }
       return true;
     } catch (reason) {
