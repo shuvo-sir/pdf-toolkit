@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { File } from 'expo-file-system';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import MaterialCommunityIcons from '@expo/vector-icons/build/MaterialCommunityIcons';
 import type { RootStackScreenProps } from '../navigation/RootNavigator';
 import { ActionButton } from '../components/ActionButton';
 import { openSavedFile } from '../services/localFiles';

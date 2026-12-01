@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import MaterialCommunityIcons from '@expo/vector-icons/build/MaterialCommunityIcons';
 import type { RootTabScreenProps } from '../navigation/RootNavigator';
 import { listSavedFiles, type SavedFile } from '../services/localFiles';
 
@@ -86,9 +86,7 @@ export function HomeScreen({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Settings"
-            onPress={() =>
-              Alert.alert('Coming Soon', 'Settings are coming soon.')
-            }
+            onPress={() => navigation.navigate('Settings')}
             style={styles.settingsButton}
           >
             <MaterialCommunityIcons

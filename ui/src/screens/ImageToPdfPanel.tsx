@@ -15,7 +15,7 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 import type { ComponentProps, ComponentRef } from 'react';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import MaterialCommunityIcons from '@expo/vector-icons/build/MaterialCommunityIcons';
 import { ActionButton } from '../components/ActionButton';
 import { useImageToPdf } from '../hooks/useImageToPdf';
 import type { ImageInput } from '../services/imagePicker';

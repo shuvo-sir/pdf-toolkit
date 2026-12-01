@@ -7,7 +7,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import MaterialCommunityIcons from '@expo/vector-icons/build/MaterialCommunityIcons';
 import { ActionButton } from '../components/ActionButton';
 import { PdfPageGrid } from '../components/PdfPageGrid';
 import { useSplitPdf } from '../hooks/useSplitPdf';

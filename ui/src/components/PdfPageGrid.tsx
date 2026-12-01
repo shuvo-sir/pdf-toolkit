@@ -7,7 +7,6 @@ import {
 } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
-import { PDF_PREVIEW_START_TIMEOUT_MS } from '../services/pdfViewer';
 
 interface PdfPageGridProps {
   html: string;
@@ -69,10 +68,10 @@ export const PdfPageGrid = forwardRef<PdfPageGridHandle, PdfPageGridProps>(
       const timeout = setTimeout(() => {
         if (!ready.current) {
           onErrorRef.current(
-            `The PDF preview did not start within ${PDF_PREVIEW_START_TIMEOUT_MS / 1000} seconds. It may be a large or unsupported file.`,
+            'The PDF is taking too long to open. Try a smaller or different file.',
           );
         }
-      }, PDF_PREVIEW_START_TIMEOUT_MS);
+      }, 20000);
       return () => clearTimeout(timeout);
     }, [html]);
 

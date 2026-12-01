@@ -156,9 +156,7 @@ export function useSplitPdf() {
     setError(
       /encrypt|password/i.test(message)
         ? 'This PDF is encrypted or password-protected and cannot be previewed.'
-        : /did not start within|taking too long/i.test(message)
-          ? 'PDF preview took too long to start. Try a smaller PDF or another file.'
-          : `Could not read this PDF. It may be damaged or unsupported. ${message}`,
+        : `Could not read this PDF. It may be damaged or unsupported. ${message}`,
     );
     setHtml(null);
     setIsLoading(false);

@@ -5,14 +5,16 @@ import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import MaterialCommunityIcons from '@expo/vector-icons/build/MaterialCommunityIcons';
 import { FilesScreen } from '../screens/FilesScreen';
+import { CompressScreen } from '../screens/CompressScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { ImageViewerScreen } from '../screens/ImageViewerScreen';
 import { MergeScreen } from '../screens/MergeScreen';
 import { PdfToImageScreen } from '../screens/PdfToImageScreen';
 import { PdfViewerScreen } from '../screens/PdfViewerScreen';
 import { ScannerScreen } from '../screens/ScannerScreen';
+import { SettingsScreen } from '../screens/SettingsScreen';
 import { SplitScreen } from '../screens/SplitScreen';
 import { ToolsScreen } from '../screens/ToolsScreen';
 
@@ -24,7 +26,9 @@ export type RootTabParamList = {
 
 export type RootStackParamList = {
   Tabs: NavigatorScreenParams<RootTabParamList> | undefined;
+  Settings: undefined;
   Merge: undefined;
+  Compress: undefined;
   Split: undefined;
   PdfToImage: undefined;
   Scanner:
@@ -104,8 +108,18 @@ export function RootNavigator() {
       >
         <Stack.Screen name="Tabs" component={TabsNavigator} />
         <Stack.Screen
+          name="Settings"
+          component={SettingsScreen}
+          options={{ headerShown: true, title: 'Settings' }}
+        />
+        <Stack.Screen
           name="Merge"
           component={MergeScreen}
+          options={{ headerShown: true, title: 'PDF Toolkit' }}
+        />
+        <Stack.Screen
+          name="Compress"
+          component={CompressScreen}
           options={{ headerShown: true, title: 'PDF Toolkit' }}
         />
         <Stack.Screen

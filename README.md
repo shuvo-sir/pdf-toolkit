@@ -56,3 +56,9 @@ npm run typecheck
 
 See [PROJECT.md](./PROJECT.md) for product constraints, sprint scope, and device
 acceptance requirements.
+
+Release preparation drafts are in [docs/release/](./docs/release/):
+[Android acceptance checklist](./docs/release/ANDROID_ACCEPTANCE.md), [privacy
+policy draft](./docs/release/PRIVACY_POLICY_DRAFT.md), and [Play Store listing
+draft](./docs/release/PLAY_STORE_LISTING_DRAFT.md). Replace all placeholders and
+verify device behavior and Play's per-device download estimate before release.

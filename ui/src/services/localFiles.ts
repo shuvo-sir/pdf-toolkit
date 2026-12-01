@@ -44,6 +44,11 @@ export async function saveSplitBytes(bytes: Uint8Array): Promise<SavedFile> {
   return savePdfBytes(bytes, 'split');
 }
 
+/** Saves a compressed PDF to My Files on the current platform. */
+export async function saveCompressedBytes(bytes: Uint8Array): Promise<SavedFile> {
+  return savePdfBytes(bytes, 'compressed');
+}
+
 /** Saves an image-generated PDF to My Files on the current platform. */
 export async function saveImagePdfBytes(bytes: Uint8Array): Promise<SavedFile> {
   return savePdfBytes(bytes, 'image-to-pdf');
@@ -156,7 +161,7 @@ export async function migratePrivateFiles(): Promise<number> {
 /** Writes a generated PDF to Documents/PDFToolkit on Android or private storage on iOS. */
 async function savePdfBytes(
   bytes: Uint8Array,
-  prefix: 'merged' | 'split' | 'image-to-pdf',
+  prefix: 'merged' | 'split' | 'compressed' | 'image-to-pdf',
   requestedName?: string,
 ): Promise<SavedFile> {
   if (Platform.OS === 'android') {
@@ -451,7 +456,7 @@ function formatTimestamp(date: Date): string {
 /** Parses the timestamp suffix for SDK/platforms without file modification times. */
 function timestampFromFilename(name: string): number | undefined {
   const pdfMatch =
-    /^(?:merged|split|image-to-pdf)-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})(\d{2})\.pdf$/i.exec(
+    /^(?:merged|split|compressed|image-to-pdf)-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})(\d{2})\.pdf$/i.exec(
       name,
     );
   const imageMatch =

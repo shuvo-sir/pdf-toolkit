@@ -1,6 +1,6 @@
 import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import MaterialCommunityIcons from '@expo/vector-icons/build/MaterialCommunityIcons';
 import type { ComponentProps } from 'react';
 import type { RootTabScreenProps } from '../navigation/RootNavigator';
 
@@ -56,8 +56,8 @@ export function ToolsScreen({
       id: 'compress',
       title: 'Compress PDF',
       category: 'Optimize',
-      icon: 'file-chart-outline',
-      onPress: () => showComingSoon('Compress PDF'),
+      icon: 'arrow-collapse-all',
+      onPress: () => navigation.navigate('Compress'),
     },
     {
       id: 'sign',

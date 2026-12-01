@@ -7,7 +7,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import MaterialCommunityIcons from '@expo/vector-icons/build/MaterialCommunityIcons';
 import type { RootStackScreenProps } from '../navigation/RootNavigator';
 
 /** Displays a saved image fitted to the available screen space. */

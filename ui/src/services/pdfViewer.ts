@@ -2,8 +2,6 @@ import { Asset } from 'expo-asset';
 import { File } from 'expo-file-system';
 import { bytesToBase64 } from './binaryEncoding';
 
-export const PDF_PREVIEW_START_TIMEOUT_MS = 60_000;
-
 const PDFJS_ASSET = require('../../assets/pdfjs/pdf.min.txt');
 const PDFJS_WORKER_ASSET = require('../../assets/pdfjs/pdf.worker.min.txt');
 
@@ -265,6 +263,173 @@ export async function buildPdfThumbnailHtml(
       });
     }
   </script>
+</body>
+</html>`;
+}
+
+/** Builds an offline PDF.js renderer that exports JPEG pages one at a time. */
+export async function buildPdfCompressionHtml(
+  base64Pdf: string,
+): Promise<string> {
+  const { pdfjsSource, workerSource } = await loadPdfJsSources();
+  const inlineWorkerModule = exposeModuleExports(
+    workerSource,
+    'pdfjsWorker',
+    ['WorkerMessageHandler'],
+  );
+  const inlinePdfjsModule = exposeModuleExports(
+    pdfjsSource,
+    '__pdfjsLib',
+    ['GlobalWorkerOptions', 'getDocument'],
+  );
+  return `<!doctype html>
+<html>
+<head><meta charset="utf-8"></head>
+<body>
+<script type="module">
+  const send = (message) => window.ReactNativeWebView.postMessage(JSON.stringify(message));
+  let pdf;
+  let nextPage = 1;
+  let pendingBridgePage = 0;
+  let pendingBridgeStartedAt = 0;
+  window.acknowledgeCompressionBridge = (pageNumber) => {
+    if (pendingBridgePage !== pageNumber) return;
+    console.timeEnd('time_bridge');
+    send({
+      type: 'compression-timing',
+      page: pageNumber,
+      time_bridge: performance.now() - pendingBridgeStartedAt
+    });
+    pendingBridgePage = 0;
+  };
+  {
+    ${inlineWorkerModule}
+  }
+  {
+    ${inlinePdfjsModule}
+  }
+  (async () => {
+    try {
+      const pdfjsLib = globalThis.__pdfjsLib;
+      window.Worker = undefined;
+      const raw = atob('${base64Pdf}');
+      const data = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) data[i] = raw.charCodeAt(i);
+      pdf = await pdfjsLib.getDocument({
+        data,
+        disableWorkerRendering: true,
+        useWorkerFetch: false
+      }).promise;
+      if (pdf.numPages < 1) throw new Error('The PDF contains no pages.');
+      send({ type: 'renderer-ready', pages: pdf.numPages });
+    } catch (error) {
+      send({
+        type: 'compression-error',
+        page: 0,
+        message: error && error.message ? error.message : String(error)
+      });
+    }
+  })();
+
+  const encodeCanvasAsJpegBase64 = (canvas) => new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        reject(new Error('Could not encode the rendered page.'));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result !== 'string') {
+          reject(new Error('Could not read the encoded page image.'));
+          return;
+        }
+        const separator = reader.result.indexOf(',');
+        if (separator < 0) {
+          reject(new Error('The encoded page image is invalid.'));
+          return;
+        }
+        resolve(reader.result.slice(separator + 1));
+      };
+      reader.onerror = () => reject(reader.error || new Error('Could not read the encoded page image.'));
+      reader.readAsDataURL(blob);
+    }, 'image/jpeg', 0.5);
+  });
+
+  window.renderNextCompressionPage = async () => {
+    if (!pdf || nextPage > pdf.numPages) return;
+    const pageNumber = nextPage++;
+    let page;
+    let canvas;
+    let base64;
+    let width;
+    let height;
+    let renderMs;
+    let encodeMs;
+    let failure;
+    try {
+      page = await pdf.getPage(pageNumber);
+      const pageViewport = page.getViewport({ scale: 1 });
+      width = pageViewport.width;
+      height = pageViewport.height;
+      const viewport = page.getViewport({ scale: 96 / 72 });
+      canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Could not create an image canvas.');
+      const renderStartedAt = performance.now();
+      console.time('time_render');
+      try {
+        await page.render({
+          canvasContext: context,
+          viewport,
+          background: '#ffffff'
+        }).promise;
+      } finally {
+        console.timeEnd('time_render');
+        renderMs = performance.now() - renderStartedAt;
+      }
+      const encodeStartedAt = performance.now();
+      console.time('time_encode');
+      try {
+        base64 = await encodeCanvasAsJpegBase64(canvas);
+      } finally {
+        console.timeEnd('time_encode');
+        encodeMs = performance.now() - encodeStartedAt;
+      }
+    } catch (error) {
+      failure = error && error.message ? error.message : String(error);
+    } finally {
+      if (canvas) {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+      if (page) {
+        page.cleanup();
+        page = null;
+      }
+    }
+
+    if (failure) {
+      send({ type: 'compression-error', page: pageNumber, message: failure });
+      return;
+    }
+    console.time('time_bridge');
+    pendingBridgePage = pageNumber;
+    pendingBridgeStartedAt = performance.now();
+    send({
+      type: 'compression-page',
+      page: pageNumber,
+      total: pdf.numPages,
+      width,
+      height,
+      time_render: renderMs,
+      time_encode: encodeMs,
+      base64
+    });
+  };
+  window.startCompression = () => window.renderNextCompressionPage();
+</script>
 </body>
 </html>`;
 }
