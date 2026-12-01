@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
   deleteSavedFile,
@@ -151,7 +152,7 @@ export function FilesScreen({
   };
 
   return (
-    <View style={styles.screen}>
+    <SafeAreaView style={styles.screen}>
       <View style={styles.heading}>
         <View style={styles.headingText}>
           <Text style={styles.title}>My Files</Text>
@@ -277,7 +278,7 @@ export function FilesScreen({
                     accessibilityRole="button"
                     accessibilityLabel={`Edit ${project.name}`}
                     onPress={() =>
-                      navigation.navigate('MergePdf', {
+                      navigation.navigate('Scanner', {
                         scannerProjectId: project.id,
                         scannerProjectLoadId: Date.now(),
                       })
@@ -391,7 +392,7 @@ export function FilesScreen({
           )}
         />
       )}
-    </View>
+    </SafeAreaView>
   );
 }
 

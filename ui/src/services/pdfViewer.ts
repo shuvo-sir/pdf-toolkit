@@ -2,6 +2,8 @@ import { Asset } from 'expo-asset';
 import { File } from 'expo-file-system';
 import { bytesToBase64 } from './binaryEncoding';
 
+export const PDF_PREVIEW_START_TIMEOUT_MS = 60_000;
+
 const PDFJS_ASSET = require('../../assets/pdfjs/pdf.min.txt');
 const PDFJS_WORKER_ASSET = require('../../assets/pdfjs/pdf.worker.min.txt');
 

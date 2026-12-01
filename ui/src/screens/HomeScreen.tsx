@@ -1,0 +1,310 @@
+import { useCallback, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import type { RootTabScreenProps } from '../navigation/RootNavigator';
+import { listSavedFiles, type SavedFile } from '../services/localFiles';
+
+/** Provides scan entry, recent PDFs, and shortcuts to common tools. */
+export function HomeScreen({
+  navigation,
+}: RootTabScreenProps<'Home'>) {
+  const [recentPdfs, setRecentPdfs] = useState<SavedFile[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useFocusEffect(
+    useCallback(() => {
+      let isFocused = true;
+      setIsLoading(true);
+      void listSavedFiles()
+        .then((files) => {
+          if (!isFocused) return;
+          setRecentPdfs(
+            files
+              .filter((file) => file.mimeType === 'application/pdf')
+              .sort((left, right) => right.modifiedMs - left.modifiedMs)
+              .slice(0, 5),
+          );
+        })
+        .catch((reason: unknown) => {
+          if (!isFocused) return;
+          Alert.alert(
+            'Could not load recent PDFs',
+            reason instanceof Error ? reason.message : 'Please try again.',
+          );
+        })
+        .finally(() => {
+          if (isFocused) setIsLoading(false);
+        });
+
+      return () => {
+        isFocused = false;
+      };
+    }, []),
+  );
+
+  const quickTools = [
+    {
+      title: 'Image to PDF',
+      icon: 'file-image-outline' as const,
+      onPress: () => navigation.navigate('Scanner'),
+    },
+    {
+      title: 'Merge PDFs',
+      icon: 'file-document-multiple-outline' as const,
+      onPress: () => navigation.navigate('Merge'),
+    },
+    {
+      title: 'PDF to Image',
+      icon: 'image-multiple-outline' as const,
+      onPress: () => navigation.navigate('PdfToImage'),
+    },
+    {
+      title: 'Split PDF',
+      icon: 'content-cut' as const,
+      onPress: () => navigation.navigate('Split'),
+    },
+  ];
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.header}>
+          <View>
+            <Text style={styles.appName}>PDF Toolkit</Text>
+            <Text style={styles.subtitle}>Your documents, in one place</Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Settings"
+            onPress={() =>
+              Alert.alert('Coming Soon', 'Settings are coming soon.')
+            }
+            style={styles.settingsButton}
+          >
+            <MaterialCommunityIcons
+              name="cog-outline"
+              size={23}
+              color="#2457D6"
+            />
+          </Pressable>
+        </View>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => navigation.navigate('Scanner')}
+          style={({ pressed }) => [
+            styles.scanCard,
+            pressed && styles.pressed,
+          ]}
+        >
+          <View style={styles.scanIcon}>
+            <MaterialCommunityIcons
+              name="scanner"
+              size={30}
+              color="#FFFFFF"
+            />
+          </View>
+          <View style={styles.scanText}>
+            <Text style={styles.scanTitle}>Scan Document</Text>
+            <Text style={styles.scanDescription}>
+              Capture pages and create a PDF
+            </Text>
+          </View>
+          <MaterialCommunityIcons
+            name="chevron-right"
+            size={24}
+            color="#FFFFFF"
+          />
+        </Pressable>
+
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Recent PDFs</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => navigation.navigate('Files')}
+            style={styles.seeAllButton}
+          >
+            <Text style={styles.seeAllText}>See All</Text>
+          </Pressable>
+        </View>
+        {isLoading ? (
+          <ActivityIndicator
+            style={styles.recentLoading}
+            color="#2457D6"
+          />
+        ) : recentPdfs.length > 0 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.recentList}
+          >
+            {recentPdfs.map((file) => (
+              <Pressable
+                key={file.uri}
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${file.name}`}
+                onPress={() =>
+                  navigation.navigate('PdfViewer', {
+                    uri: file.uri,
+                    name: file.name,
+                  })
+                }
+                style={({ pressed }) => [
+                  styles.recentCard,
+                  pressed && styles.pressedCard,
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name="file-pdf-box"
+                  size={30}
+                  color="#DC2626"
+                />
+                <Text numberOfLines={1} style={styles.recentName}>
+                  {file.name}
+                </Text>
+                <Text style={styles.recentDate}>
+                  {new Date(file.modifiedMs).toLocaleDateString()}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        ) : (
+          <View style={styles.emptyRecent}>
+            <MaterialCommunityIcons
+              name="file-outline"
+              size={26}
+              color="#8792A5"
+            />
+            <Text style={styles.emptyRecentText}>Your saved PDFs will appear here.</Text>
+          </View>
+        )}
+
+        <Text style={[styles.sectionTitle, styles.quickTitle]}>Quick Tools</Text>
+        <View style={styles.quickGrid}>
+          {quickTools.map((tool) => (
+            <Pressable
+              key={tool.title}
+              accessibilityRole="button"
+              onPress={tool.onPress}
+              style={({ pressed }) => [
+                styles.quickCard,
+                pressed && styles.pressedCard,
+              ]}
+            >
+              <MaterialCommunityIcons
+                name={tool.icon}
+                size={27}
+                color="#2457D6"
+              />
+              <Text style={styles.quickLabel}>{tool.title}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: '#F6F8FC' },
+  content: { padding: 20, paddingBottom: 32 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 22,
+  },
+  appName: { color: '#17233B', fontSize: 27, fontWeight: '800' },
+  subtitle: { color: '#687385', fontSize: 13, marginTop: 4 },
+  settingsButton: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+  },
+  scanCard: {
+    minHeight: 104,
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 18,
+    backgroundColor: '#2457D6',
+    borderRadius: 16,
+  },
+  scanIcon: {
+    width: 52,
+    height: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    borderRadius: 14,
+  },
+  scanText: { flex: 1, marginHorizontal: 14 },
+  scanTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '800' },
+  scanDescription: { color: '#E8EEFC', fontSize: 12, marginTop: 5 },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 26,
+    marginBottom: 12,
+  },
+  sectionTitle: { color: '#17233B', fontSize: 18, fontWeight: '800' },
+  seeAllButton: { paddingVertical: 6, paddingHorizontal: 4 },
+  seeAllText: { color: '#2457D6', fontSize: 13, fontWeight: '700' },
+  recentLoading: { height: 106 },
+  recentList: { gap: 10, paddingRight: 20 },
+  recentCard: {
+    width: 190,
+    minHeight: 106,
+    justifyContent: 'center',
+    padding: 14,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+  },
+  recentName: {
+    color: '#17233B',
+    fontSize: 13,
+    fontWeight: '700',
+    marginTop: 7,
+  },
+  recentDate: { color: '#687385', fontSize: 11, marginTop: 4 },
+  emptyRecent: {
+    minHeight: 106,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+  },
+  emptyRecentText: { color: '#687385', fontSize: 13 },
+  quickTitle: { marginTop: 26, marginBottom: 12 },
+  quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  quickCard: {
+    width: '48%',
+    minHeight: 92,
+    flexGrow: 1,
+    flexBasis: '45%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+  },
+  quickLabel: { flexShrink: 1, color: '#17233B', fontSize: 13, fontWeight: '700' },
+  pressed: { opacity: 0.88 },
+  pressedCard: { opacity: 0.72 },
+});

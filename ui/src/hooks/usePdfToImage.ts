@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PdfInput } from '@pdf-toolkit/shared';
-import type {
-  ImageFormat,
-  PdfPageGridHandle,
+import {
+  type ImageFormat,
+  type PdfPageGridHandle,
 } from '../components/PdfPageGrid';
 import { pickPdfFile } from '../services/documentPicker';
 import { savePageImage, type SavedFile } from '../services/localFiles';
 import { parsePageRanges, readPdfBase64 } from '../services/pdfSplit';
-import { buildPdfThumbnailHtml } from '../services/pdfViewer';
+import {
+  buildPdfThumbnailHtml,
+  PDF_PREVIEW_START_TIMEOUT_MS,
+} from '../services/pdfViewer';
 
 /** Owns PDF selection, page selection, sequential rendering, and image saves. */
 export function usePdfToImage() {
@@ -40,7 +43,7 @@ export function usePdfToImage() {
     if (!html || pageCount > 0) return;
     const timeout = setTimeout(() => {
       reportError('The PDF is taking too long to open. Try a smaller file.');
-    }, 20000);
+    }, PDF_PREVIEW_START_TIMEOUT_MS);
     return () => clearTimeout(timeout);
   }, [html, pageCount]);
 
@@ -167,7 +170,9 @@ export function usePdfToImage() {
     setError(
       /encrypt|password/i.test(message)
         ? 'This PDF is encrypted or password-protected and cannot be converted.'
-        : `Could not read this PDF. It may be damaged or unsupported. ${message}`,
+        : /did not start within|taking too long/i.test(message)
+          ? 'PDF preview took too long to start. Try a smaller PDF or another file.'
+          : `Could not read this PDF. It may be damaged or unsupported. ${message}`,
     );
     setHtml(null);
     setPageCount(0);

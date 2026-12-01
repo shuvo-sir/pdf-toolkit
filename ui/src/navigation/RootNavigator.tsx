@@ -1,25 +1,35 @@
 import { NavigationContainer } from '@react-navigation/native';
+import type { NavigatorScreenParams } from '@react-navigation/native';
 import type { CompositeScreenProps } from '@react-navigation/native';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Pressable, Text } from 'react-native';
 import { FilesScreen } from '../screens/FilesScreen';
+import { HomeScreen } from '../screens/HomeScreen';
 import { ImageViewerScreen } from '../screens/ImageViewerScreen';
-import { MergePdfScreen } from '../screens/MergePdfScreen';
+import { MergeScreen } from '../screens/MergeScreen';
+import { PdfToImageScreen } from '../screens/PdfToImageScreen';
 import { PdfViewerScreen } from '../screens/PdfViewerScreen';
+import { ScannerScreen } from '../screens/ScannerScreen';
+import { SplitScreen } from '../screens/SplitScreen';
+import { ToolsScreen } from '../screens/ToolsScreen';
 
 export type RootTabParamList = {
-  MergePdf:
-    | { scannerProjectId?: string; scannerProjectLoadId?: number }
-    | undefined;
+  Home: undefined;
+  Tools: undefined;
   Files: undefined;
 };
 
 export type RootStackParamList = {
-  Tabs: undefined;
+  Tabs: NavigatorScreenParams<RootTabParamList> | undefined;
+  Merge: undefined;
+  Split: undefined;
+  PdfToImage: undefined;
+  Scanner:
+    | { scannerProjectId?: string; scannerProjectLoadId?: number }
+    | undefined;
   PdfViewer: { uri: string; name: string };
   ImageViewer: { uri: string; name: string };
 };
@@ -36,22 +46,23 @@ export type RootTabScreenProps<RouteName extends keyof RootTabParamList> =
 const Tabs = createBottomTabNavigator<RootTabParamList>();
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
-/** Provides persistent navigation between PDF merging and saved files. */
+/** Provides persistent navigation between the app's three primary sections. */
 function TabsNavigator() {
   return (
     <Tabs.Navigator
       screenOptions={({ route }) => ({
-        headerStyle: { backgroundColor: '#F6F8FC' },
-        headerShadowVisible: false,
-        headerTintColor: '#17233B',
-        headerTitleStyle: { fontWeight: '700' },
+        headerShown: false,
         tabBarActiveTintColor: '#2457D6',
         tabBarInactiveTintColor: '#687385',
         tabBarStyle: { backgroundColor: '#FFFFFF' },
         tabBarIcon: ({ color, size }) => (
           <MaterialCommunityIcons
             name={
-              route.name === 'MergePdf' ? 'file-document-multiple' : 'folder'
+              route.name === 'Home'
+                ? 'home-variant'
+                : route.name === 'Tools'
+                  ? 'view-grid'
+                  : 'folder'
             }
             size={size}
             color={color}
@@ -60,23 +71,14 @@ function TabsNavigator() {
       })}
     >
       <Tabs.Screen
-        name="MergePdf"
-        component={MergePdfScreen}
-        options={({ navigation }) => ({
-          title: 'PDF Toolkit',
-          tabBarLabel: 'Merge',
-          headerRight: () => (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => navigation.navigate('Files')}
-              style={{ paddingHorizontal: 8, paddingVertical: 6 }}
-            >
-              <Text style={{ color: '#2457D6', fontWeight: '700' }}>
-                My Files
-              </Text>
-            </Pressable>
-          ),
-        })}
+        name="Home"
+        component={HomeScreen}
+        options={{ title: 'PDF Toolkit', tabBarLabel: 'Home' }}
+      />
+      <Tabs.Screen
+        name="Tools"
+        component={ToolsScreen}
+        options={{ title: 'Tools', tabBarLabel: 'Tools' }}
       />
       <Tabs.Screen
         name="Files"
@@ -87,12 +89,40 @@ function TabsNavigator() {
   );
 }
 
-/** Wraps the tabs and full-screen file viewers in a native stack. */
+/** Wraps the primary tabs, focused tools, and full-screen file viewers. */
 export function RootNavigator() {
   return (
     <NavigationContainer>
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Navigator
+        screenOptions={{
+          headerShown: false,
+          headerStyle: { backgroundColor: '#F6F8FC' },
+          headerTintColor: '#17233B',
+          headerTitleStyle: { fontWeight: '700' },
+          contentStyle: { backgroundColor: '#F6F8FC' },
+        }}
+      >
         <Stack.Screen name="Tabs" component={TabsNavigator} />
+        <Stack.Screen
+          name="Merge"
+          component={MergeScreen}
+          options={{ headerShown: true, title: 'PDF Toolkit' }}
+        />
+        <Stack.Screen
+          name="Split"
+          component={SplitScreen}
+          options={{ headerShown: true, title: 'PDF Toolkit' }}
+        />
+        <Stack.Screen
+          name="PdfToImage"
+          component={PdfToImageScreen}
+          options={{ headerShown: true, title: 'PDF Toolkit' }}
+        />
+        <Stack.Screen
+          name="Scanner"
+          component={ScannerScreen}
+          options={{ headerShown: true, title: 'PDF Toolkit' }}
+        />
         <Stack.Screen name="PdfViewer" component={PdfViewerScreen} />
         <Stack.Screen name="ImageViewer" component={ImageViewerScreen} />
       </Stack.Navigator>

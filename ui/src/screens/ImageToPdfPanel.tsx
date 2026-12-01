@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Image,
   Modal,
   PanResponder,
@@ -79,6 +80,36 @@ export function ImageToPdfPanel({
     setIsNameDialogVisible(false);
     void imagePdf.createAndSave(name);
   };
+  const discardAndGoBack = () => {
+    Alert.alert(
+      'Discard these pages?',
+      'Your unsaved changes and newly added pages will be discarded.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Discard',
+          style: 'destructive',
+          onPress: () => {
+            imagePdf.reset();
+            setIsCompactOrder(false);
+            setIsReordering(false);
+            setIsReviewing(false);
+            onClearProject();
+          },
+        },
+      ],
+    );
+  };
+  const addMorePages = async () => {
+    const addedPages = await imagePdf.scanDocuments();
+    if (addedPages) setIsReviewing(true);
+  };
+  const showLockedFilterMessage = () => {
+    Alert.alert(
+      'Filters are locked',
+      'To re-apply filters, remove this page and scan it again.',
+    );
+  };
 
   return (
     <View style={styles.container}>
@@ -94,104 +125,10 @@ export function ImageToPdfPanel({
             : 'Scan document pages with your camera. Your pages will open in review when scanning is complete.'}
         </Text>
 
-        {isReviewing && imagePdf.notice ? (
+        {imagePdf.notice ? (
           <Text accessibilityLiveRegion="polite" style={styles.notice}>
             {imagePdf.notice}
           </Text>
-        ) : null}
-        {!isReviewing && !imagePdf.savedFile ? (
-          <ActionButton
-            title={imagePdf.isScanning ? 'Scanning document…' : 'Scan Document'}
-            onPress={() =>
-              void imagePdf.scanDocuments().then((scanned) => {
-                if (scanned) setIsReviewing(true);
-              })
-            }
-            disabled={
-              imagePdf.isPicking ||
-              imagePdf.isScanning ||
-              imagePdf.isExporting ||
-              imagePdf.isLoadingProject
-            }
-          />
-        ) : null}
-        {isReviewing && !imagePdf.savedFile ? (
-          <View style={styles.reviewActions}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Scan Document"
-              accessibilityState={{
-                disabled:
-                  imagePdf.isLoadingProject ||
-                  imagePdf.isPicking ||
-                  imagePdf.isScanning ||
-                  imagePdf.isExporting ||
-                  imagePdf.images.length >= MAX_DOCUMENT_PAGES,
-              }}
-              disabled={
-                imagePdf.isLoadingProject ||
-                imagePdf.isPicking ||
-                imagePdf.isScanning ||
-                imagePdf.isExporting ||
-                imagePdf.images.length >= MAX_DOCUMENT_PAGES
-              }
-              onPress={() => void imagePdf.scanDocuments()}
-              style={({ pressed }) => [
-                styles.reviewAction,
-                (imagePdf.isScanning ||
-                  imagePdf.isLoadingProject ||
-                  imagePdf.images.length >= MAX_DOCUMENT_PAGES) &&
-                  styles.disabledReviewAction,
-                pressed && styles.pressedReviewAction,
-              ]}
-            >
-              <MaterialCommunityIcons
-                name="scanner"
-                size={21}
-                color="#2457D6"
-              />
-              <Text style={styles.reviewActionLabel}>
-                {imagePdf.isScanning ? 'Scanning…' : 'Scan Document'}
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Add from Gallery"
-              accessibilityState={{
-                disabled:
-                  imagePdf.isLoadingProject ||
-                  imagePdf.isPicking ||
-                  imagePdf.isScanning ||
-                  imagePdf.isExporting ||
-                  imagePdf.images.length >= MAX_DOCUMENT_PAGES,
-              }}
-              disabled={
-                imagePdf.isLoadingProject ||
-                imagePdf.isPicking ||
-                imagePdf.isScanning ||
-                imagePdf.isExporting ||
-                imagePdf.images.length >= MAX_DOCUMENT_PAGES
-              }
-              onPress={() => void imagePdf.addImagesFromGallery()}
-              style={({ pressed }) => [
-                styles.reviewAction,
-                (imagePdf.isPicking ||
-                  imagePdf.isLoadingProject ||
-                  imagePdf.images.length >= MAX_DOCUMENT_PAGES) &&
-                  styles.disabledReviewAction,
-                pressed && styles.pressedReviewAction,
-              ]}
-            >
-              <MaterialCommunityIcons
-                name="image-multiple-outline"
-                size={21}
-                color="#2457D6"
-              />
-              <Text style={styles.reviewActionLabel}>
-                {imagePdf.isPicking ? 'Opening gallery…' : 'Add from Gallery'}
-              </Text>
-            </Pressable>
-          </View>
         ) : null}
         {imagePdf.images.length > 0 && isReviewing ? (
           <>
@@ -229,6 +166,12 @@ export function ImageToPdfPanel({
               </Text>
               <Text style={styles.count}>{imagePdf.images.length}</Text>
             </View>
+            {!isCompactOrder ? (
+              <Text style={styles.lockedEditHint}>
+                Filters &amp; crops are locked after scanning. To change a
+                filter, discard the page and scan again.
+              </Text>
+            ) : null}
             <Pressable
               accessibilityRole="button"
               onPress={() => setIsCompactOrder((current) => !current)}
@@ -253,6 +196,7 @@ export function ImageToPdfPanel({
                   disabled={imagePdf.isExporting}
                   onMoveTo={imagePdf.moveImageTo}
                   onDragStateChange={setIsReordering}
+                  onLockedPagePress={showLockedFilterMessage}
                 />
               ) : (
                 <ImageReviewCard
@@ -267,6 +211,7 @@ export function ImageToPdfPanel({
                   onRequestCompactOrder={() => setIsCompactOrder(true)}
                   onPreviewError={imagePdf.reportPreviewError}
                   selectedPageSize={imagePdf.pageSize}
+                  onLockedPagePress={showLockedFilterMessage}
                 />
               )
             ))}
@@ -326,17 +271,90 @@ export function ImageToPdfPanel({
           </View>
         ) : null}
 
-        {isReviewing && imagePdf.images.length > 0 ? (
-          <View style={styles.exportButton}>
-            <ActionButton
-              title={
-                imagePdf.isSaving
-                  ? 'Saving PDF…'
-                  : imagePdf.isExporting
-                    ? `Creating PDF ${imagePdf.exportProgress.done}/${imagePdf.exportProgress.total}…`
-                    : `Create PDF · ${imagePdf.images.length} ${imagePdf.images.length === 1 ? 'page' : 'pages'}`
+        {!imagePdf.savedFile ? (
+          <View style={styles.reviewFooter}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{
+                disabled:
+                  !isReviewing ||
+                  (imagePdf.images.length === 0 && !projectId) ||
+                  imagePdf.isPicking ||
+                  imagePdf.isScanning ||
+                  imagePdf.isExporting ||
+                  imagePdf.isLoadingProject,
+              }}
+              disabled={
+                !isReviewing ||
+                (imagePdf.images.length === 0 && !projectId) ||
+                imagePdf.isPicking ||
+                imagePdf.isScanning ||
+                imagePdf.isExporting ||
+                imagePdf.isLoadingProject
               }
-              onPress={beginPdfCreation}
+              onPress={discardAndGoBack}
+              style={({ pressed }) => [
+                styles.footerButton,
+                styles.footerSecondaryButton,
+                (!isReviewing ||
+                  (imagePdf.images.length === 0 && !projectId) ||
+                  imagePdf.isPicking ||
+                  imagePdf.isScanning ||
+                  imagePdf.isExporting ||
+                  imagePdf.isLoadingProject) &&
+                  styles.footerDisabled,
+                pressed && styles.footerPressed,
+              ]}
+            >
+              <Text numberOfLines={1} style={styles.footerSecondaryLabel}>
+                Discard
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Add File"
+              accessibilityState={{
+                disabled:
+                  imagePdf.isLoadingProject ||
+                  imagePdf.isPicking ||
+                  imagePdf.isScanning ||
+                  imagePdf.isExporting ||
+                  imagePdf.images.length >= MAX_DOCUMENT_PAGES,
+              }}
+              disabled={
+                imagePdf.isLoadingProject ||
+                imagePdf.isPicking ||
+                imagePdf.isScanning ||
+                imagePdf.isExporting ||
+                imagePdf.images.length >= MAX_DOCUMENT_PAGES
+              }
+              onPress={() => void addMorePages()}
+              style={({ pressed }) => [
+                styles.footerButton,
+                styles.footerSecondaryButton,
+                (imagePdf.isPicking ||
+                  imagePdf.isScanning ||
+                  imagePdf.isExporting ||
+                  imagePdf.isLoadingProject ||
+                  imagePdf.images.length >= MAX_DOCUMENT_PAGES) &&
+                  styles.footerDisabled,
+                pressed && styles.footerPressed,
+              ]}
+            >
+              <Text numberOfLines={1} style={styles.footerSecondaryLabel}>
+                {imagePdf.isScanning ? 'Scanning…' : 'Add File'}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{
+                disabled:
+                  imagePdf.isPicking ||
+                  imagePdf.isScanning ||
+                  imagePdf.isExporting ||
+                  imagePdf.isLoadingProject ||
+                  imagePdf.images.length === 0,
+              }}
               disabled={
                 imagePdf.isPicking ||
                 imagePdf.isScanning ||
@@ -344,7 +362,27 @@ export function ImageToPdfPanel({
                 imagePdf.isLoadingProject ||
                 imagePdf.images.length === 0
               }
-            />
+              onPress={beginPdfCreation}
+              style={({ pressed }) => [
+                styles.footerButton,
+                styles.footerPrimaryButton,
+                (imagePdf.isPicking ||
+                  imagePdf.isScanning ||
+                  imagePdf.isExporting ||
+                  imagePdf.isLoadingProject ||
+                  imagePdf.images.length === 0) &&
+                  styles.footerDisabled,
+                pressed && styles.footerPressed,
+              ]}
+            >
+              <Text numberOfLines={1} style={styles.footerPrimaryLabel}>
+                {imagePdf.isSaving
+                  ? 'Saving…'
+                  : imagePdf.isExporting
+                    ? 'Creating…'
+                    : 'Create PDF'}
+              </Text>
+            </Pressable>
           </View>
         ) : null}
         {imagePdf.isExporting ? (
@@ -415,6 +453,7 @@ function ImageReviewCard({
   onRequestCompactOrder,
   onPreviewError,
   selectedPageSize,
+  onLockedPagePress,
 }: {
   image: ImageInput;
   index: number;
@@ -429,6 +468,7 @@ function ImageReviewCard({
   onRequestCompactOrder: () => void;
   onPreviewError: (name: string) => void;
   selectedPageSize: ScannerPageSize;
+  onLockedPagePress: () => void;
 }) {
   const [pageSize, setPageSize] = useState({ width: 0, height: 0 });
   const imageRef = useRef(image);
@@ -436,6 +476,12 @@ function ImageReviewCard({
   const onTransformRef = useRef(onTransform);
   const pageRef = useRef<ComponentRef<typeof View> | null>(null);
   const pageOrigin = useRef({ x: 0, y: 0 });
+  const touchStart = useRef<{
+    x: number;
+    y: number;
+    startedAt: number;
+    moved: boolean;
+  } | null>(null);
   imageRef.current = image;
   pageSizeRef.current = pageSize;
   onTransformRef.current = onTransform;
@@ -608,6 +654,16 @@ function ImageReviewCard({
   );
   const beginLongPress = (event: GestureResponderEvent) => {
     measurePageOrigin();
+    const [touch] = event.nativeEvent.touches;
+    touchStart.current =
+      event.nativeEvent.touches.length === 1 && touch
+        ? {
+            x: touch.pageX,
+            y: touch.pageY,
+            startedAt: Date.now(),
+            moved: false,
+          }
+        : null;
     if (disabled || count < 2) return;
     if (event.nativeEvent.touches.length >= 2) {
       endLongPress();
@@ -615,11 +671,34 @@ function ImageReviewCard({
     }
     longPressTimer.current = setTimeout(onRequestCompactOrder, 450);
   };
+  const onPageTouchMove = (event: GestureResponderEvent) => {
+    const touch = event.nativeEvent.touches[0];
+    if (touch && touchStart.current) {
+      const deltaX = touch.pageX - touchStart.current.x;
+      const deltaY = touch.pageY - touchStart.current.y;
+      if (Math.sqrt(deltaX * deltaX + deltaY * deltaY) > 8) {
+        touchStart.current.moved = true;
+      }
+    }
+    endLongPress();
+  };
+  const onPageTouchEnd = () => {
+    const start = touchStart.current;
+    touchStart.current = null;
+    endLongPress();
+    if (
+      !disabled &&
+      start &&
+      !start.moved &&
+      Date.now() - start.startedAt < 450
+    ) {
+      onLockedPagePress();
+    }
+  };
   const endLongPress = () => {
     if (longPressTimer.current) clearTimeout(longPressTimer.current);
     longPressTimer.current = null;
   };
-  const onTouchMove = () => endLongPress();
   useEffect(
     () => () => {
       if (longPressTimer.current) clearTimeout(longPressTimer.current);
@@ -671,13 +750,16 @@ function ImageReviewCard({
         ]}
         onLayout={onPageLayout}
         onTouchStart={beginLongPress}
-        onTouchMove={onTouchMove}
-        onTouchEnd={endLongPress}
-        onTouchCancel={endLongPress}
+        onTouchMove={onPageTouchMove}
+        onTouchEnd={onPageTouchEnd}
+        onTouchCancel={() => {
+          touchStart.current = null;
+          endLongPress();
+        }}
         {...dragResponder.panHandlers}
         accessibilityRole="button"
         accessibilityLabel={`Page ${index + 1} preview`}
-        accessibilityHint="Pinch to zoom, drag to position, or touch and hold for the reorder list."
+        accessibilityHint="Filters are locked after scanning. Touch and hold for the reorder list."
       >
         {baseScale > 0 ? (
           <Image
@@ -728,6 +810,7 @@ function CompactImageRow({
   disabled,
   onMoveTo,
   onDragStateChange,
+  onLockedPagePress,
 }: {
   image: ImageInput;
   index: number;
@@ -735,8 +818,15 @@ function CompactImageRow({
   disabled: boolean;
   onMoveTo: (id: string, targetIndex: number) => void;
   onDragStateChange: (isDragging: boolean) => void;
+  onLockedPagePress: () => void;
 }) {
   const [isDragging, setIsDragging] = useState(false);
+  const touchStart = useRef<{
+    x: number;
+    y: number;
+    startedAt: number;
+    moved: boolean;
+  } | null>(null);
   const dragState = useRef({
     imageId: image.id,
     index,
@@ -803,7 +893,13 @@ function CompactImageRow({
     },
     [],
   );
-  const beginDrag = () => {
+  const beginDrag = (event: GestureResponderEvent) => {
+    touchStart.current = {
+      x: event.nativeEvent.pageX,
+      y: event.nativeEvent.pageY,
+      startedAt: Date.now(),
+      moved: false,
+    };
     if (disabled || count < 2) return;
     const drag = dragState.current;
     if (drag.timer) clearTimeout(drag.timer);
@@ -815,7 +911,35 @@ function CompactImageRow({
       drag.onDragStateChange(true);
     }, 350);
   };
+  const moveDrag = (event: GestureResponderEvent) => {
+    const start = touchStart.current;
+    if (!start) return;
+    const deltaX = event.nativeEvent.pageX - start.x;
+    const deltaY = event.nativeEvent.pageY - start.y;
+    if (Math.sqrt(deltaX * deltaX + deltaY * deltaY) > 8) {
+      start.moved = true;
+    }
+  };
   const endDrag = () => {
+    const drag = dragState.current;
+    const start = touchStart.current;
+    touchStart.current = null;
+    const wasDragging = drag.dragging;
+    if (drag.timer) clearTimeout(drag.timer);
+    drag.timer = null;
+    if (drag.dragging) finishDrag();
+    if (
+      !disabled &&
+      !wasDragging &&
+      start &&
+      !start.moved &&
+      Date.now() - start.startedAt < 350
+    ) {
+      onLockedPagePress();
+    }
+  };
+  const cancelDrag = () => {
+    touchStart.current = null;
     const drag = dragState.current;
     if (drag.timer) clearTimeout(drag.timer);
     drag.timer = null;
@@ -829,11 +953,17 @@ function CompactImageRow({
         dragState.current.rowHeight = event.nativeEvent.layout.height;
       }}
       onTouchStart={beginDrag}
+      onTouchMove={moveDrag}
       onTouchEnd={endDrag}
-      onTouchCancel={endDrag}
+      onTouchCancel={cancelDrag}
       {...dragResponder.panHandlers}
     >
-      <View style={styles.compactThumbnail}>
+      <View
+        style={styles.compactThumbnail}
+        accessibilityRole="button"
+        accessibilityLabel={`Page ${index + 1} thumbnail`}
+        accessibilityHint="Filters are locked after scanning."
+      >
         <Image source={{ uri: image.uri }} resizeMode="contain" style={styles.thumbnailImage} />
       </View>
       <View style={styles.compactDetails}>
@@ -895,30 +1025,6 @@ const styles = StyleSheet.create({
   content: { padding: 20, paddingBottom: 36 },
   title: { color: '#17233B', fontSize: 28, fontWeight: '800', marginBottom: 8 },
   description: { color: '#596579', fontSize: 15, lineHeight: 22, marginBottom: 16 },
-  reviewActions: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 4,
-    marginBottom: 8,
-  },
-  reviewAction: {
-    flex: 1,
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-    paddingHorizontal: 8,
-    backgroundColor: '#E8EEFC',
-    borderRadius: 12,
-  },
-  disabledReviewAction: { opacity: 0.45 },
-  pressedReviewAction: { opacity: 0.75 },
-  reviewActionLabel: {
-    color: '#1C3F9B',
-    fontSize: 13,
-    fontWeight: '700',
-  },
   pageSizeLabel: {
     color: '#17233B',
     fontSize: 15,
@@ -964,6 +1070,13 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { color: '#17233B', fontSize: 17, fontWeight: '700' },
   count: { color: '#687385', fontSize: 14 },
+  lockedEditHint: {
+    color: '#687385',
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: -4,
+    marginBottom: 10,
+  },
   viewModeButton: {
     alignSelf: 'flex-end',
     paddingVertical: 6,
@@ -1050,7 +1163,44 @@ const styles = StyleSheet.create({
   savedName: { color: '#205C38', fontSize: 13, marginTop: 6 },
   savedActions: { flexDirection: 'row', gap: 10, marginTop: 14 },
   savedAction: { flex: 1 },
-  exportButton: { marginTop: 18 },
+  reviewFooter: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 18,
+  },
+  footerButton: {
+    flex: 1,
+    flexBasis: 0,
+    minWidth: 0,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 4,
+  },
+  footerPrimaryButton: {
+    backgroundColor: '#2457D6',
+    borderColor: '#2457D6',
+  },
+  footerSecondaryButton: {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#CBD3E1',
+  },
+  footerPrimaryLabel: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  footerSecondaryLabel: {
+    color: '#1C3F9B',
+    fontSize: 13,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  footerDisabled: { opacity: 0.45 },
+  footerPressed: { opacity: 0.75 },
   progress: {
     flexDirection: 'row',
     justifyContent: 'center',
