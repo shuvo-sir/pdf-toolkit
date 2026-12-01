@@ -1,14 +1,18 @@
 import { Asset } from 'expo-asset';
 import { File } from 'expo-file-system';
-import { bytesToBase64 } from './binaryEncoding';
 
 const PDFJS_ASSET = require('../../assets/pdfjs/pdf.min.txt');
 const PDFJS_WORKER_ASSET = require('../../assets/pdfjs/pdf.worker.min.txt');
 
-/** Builds an offline HTML viewer from a PDF and the bundled PDF.js sources. */
-export async function buildPdfViewerHtml(bytes: Uint8Array): Promise<string> {
+let pdfJsSourcesPromise: Promise<{
+  pdfjsSource: string;
+  workerSource: string;
+}> | null = null;
+
+/** Builds an offline viewer that requests PDF byte ranges from the native app. */
+export async function buildPdfViewerHtml(fileSize: number): Promise<string> {
   const { pdfjsSource, workerSource } = await loadPdfJsSources();
-  return buildViewerHtml(bytesToBase64(bytes), pdfjsSource, workerSource);
+  return buildViewerHtml(fileSize, pdfjsSource, workerSource);
 }
 
 /**
@@ -439,23 +443,34 @@ async function loadPdfJsSources(): Promise<{
   pdfjsSource: string;
   workerSource: string;
 }> {
-  const [pdfjsAsset, workerAsset] = await Asset.loadAsync([
-    PDFJS_ASSET,
-    PDFJS_WORKER_ASSET,
-  ]);
-  if (!pdfjsAsset.localUri || !workerAsset.localUri) {
-    throw new Error('PDF.js assets are unavailable.');
+  if (!pdfJsSourcesPromise) {
+    pdfJsSourcesPromise = (async () => {
+      const [pdfjsAsset, workerAsset] = await Asset.loadAsync([
+        PDFJS_ASSET,
+        PDFJS_WORKER_ASSET,
+      ]);
+      if (!pdfjsAsset.localUri || !workerAsset.localUri) {
+        throw new Error('PDF.js assets are unavailable.');
+      }
+      const [pdfjsSource, workerSource] = await Promise.all([
+        new File(pdfjsAsset.localUri).text(),
+        new File(workerAsset.localUri).text(),
+      ]);
+      return { pdfjsSource, workerSource };
+    })();
   }
-  const [pdfjsSource, workerSource] = await Promise.all([
-    new File(pdfjsAsset.localUri).text(),
-    new File(workerAsset.localUri).text(),
-  ]);
-  return { pdfjsSource, workerSource };
+
+  try {
+    return await pdfJsSourcesPromise;
+  } catch (error) {
+    pdfJsSourcesPromise = null;
+    throw error;
+  }
 }
 
-/** Serializes the bundled modules and PDF bytes into a self-contained viewer. */
+/** Serializes the bundled modules and range transport into a self-contained viewer. */
 function buildViewerHtml(
-  base64Pdf: string,
+  fileSize: number,
   pdfjsSource: string,
   workerSource: string,
 ): string {
@@ -467,7 +482,7 @@ function buildViewerHtml(
   const inlinePdfjsModule = exposeModuleExports(
     pdfjsSource,
     '__pdfjsLib',
-    ['GlobalWorkerOptions', 'getDocument'],
+    ['GlobalWorkerOptions', 'PDFDataRangeTransport', 'getDocument'],
   );
 
   return `<!doctype html>
@@ -496,13 +511,31 @@ function buildViewerHtml(
       const pdfjsLib = globalThis.__pdfjsLib;
       window.Worker = undefined;
 
-      const base64 = '${base64Pdf}';
-      const raw = atob(base64);
-      const pdfBytes = new Uint8Array(raw.length);
-      for (let i = 0; i < raw.length; i++) pdfBytes[i] = raw.charCodeAt(i);
+      let nextRangeRequestId = 0;
+      const pendingRangeRequests = new Set();
+      class NativeRangeTransport extends pdfjsLib.PDFDataRangeTransport {
+        requestDataRange(begin, end) {
+          const requestId = ++nextRangeRequestId;
+          pendingRangeRequests.add(requestId);
+          send({ type: 'range-request', requestId, begin, end });
+        }
+      }
+      const rangeTransport = new NativeRangeTransport(${fileSize}, null);
+      window.providePdfRange = (requestId, begin, base64) => {
+        if (!pendingRangeRequests.delete(requestId)) return;
+        const raw = atob(base64);
+        const bytes = new Uint8Array(raw.length);
+        for (let index = 0; index < raw.length; index++) {
+          bytes[index] = raw.charCodeAt(index);
+        }
+        rangeTransport.onDataRange(begin, bytes);
+      };
 
       const pdf = await pdfjsLib.getDocument({
-        data: pdfBytes,
+        range: rangeTransport,
+        rangeChunkSize: 64 * 1024,
+        disableStream: true,
+        disableAutoFetch: true,
         disableWorkerRendering: true,
         useWorkerFetch: false
       }).promise;
@@ -522,12 +555,24 @@ function buildViewerHtml(
         container.style.boxShadow = '0 2px 8px rgba(0,0,0,.4)';
         container.dataset.pageNumber = String(pageNumber);
         root.appendChild(container);
-        pageSlots.push({ pageNumber, container, started: false });
+        pageSlots.push({
+          pageNumber,
+          container,
+          visible: false,
+          rendering: false,
+          rendered: false,
+          failed: false,
+        });
       }
 
       const renderPage = async (slot, pageOverride) => {
         const page = pageOverride || await pdf.getPage(slot.pageNumber);
-        const viewport = page.getViewport({ scale: renderScale });
+        const baseViewport = page.getViewport({ scale: 1 });
+        const scale = Math.min(
+          renderScale,
+          Math.sqrt(2000000 / (baseViewport.width * baseViewport.height))
+        );
+        const viewport = page.getViewport({ scale });
         slot.container.style.aspectRatio = viewport.width + ' / ' + viewport.height;
         const canvas = document.createElement('canvas');
         canvas.width = viewport.width;
@@ -535,25 +580,46 @@ function buildViewerHtml(
         canvas.style.width = '100%';
         canvas.style.height = '100%';
         canvas.style.margin = '0';
-        await page.render({
-          canvasContext: canvas.getContext('2d'),
-          viewport
-        }).promise;
-        slot.container.replaceChildren(canvas);
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('Could not create a page canvas.');
+        try {
+          await page.render({ canvasContext: context, viewport }).promise;
+          slot.container.replaceChildren(canvas);
+          slot.rendered = true;
+        } finally {
+          page.cleanup();
+          if (!slot.rendered) {
+            canvas.width = 0;
+            canvas.height = 0;
+          }
+        }
       }
 
       await renderPage(pageSlots[0], firstPage);
       send({ type: 'ready', pages: pdf.numPages });
 
       let renderQueue = Promise.resolve();
+      const discardRenderedPage = (slot) => {
+        const canvas = slot.container.querySelector('canvas');
+        if (canvas) {
+          canvas.width = 0;
+          canvas.height = 0;
+          slot.container.replaceChildren();
+        }
+        slot.rendered = false;
+      };
       const schedulePage = (slot) => {
-        if (slot.started) return;
-        slot.started = true;
+        if (slot.rendered || slot.rendering || slot.failed) return;
+        slot.rendering = true;
         renderQueue = renderQueue.then(async () => {
           try {
             await renderPage(slot);
+            if (!slot.visible) discardRenderedPage(slot);
           } catch (error) {
+            slot.failed = true;
             slot.container.textContent = 'Could not render page ' + slot.pageNumber;
+          } finally {
+            slot.rendering = false;
           }
         });
       };
@@ -561,17 +627,35 @@ function buildViewerHtml(
       if ('IntersectionObserver' in window) {
         const observer = new IntersectionObserver((entries) => {
           for (const entry of entries) {
-            if (!entry.isIntersecting) continue;
-            observer.unobserve(entry.target);
             const pageNumber = Number(entry.target.dataset.pageNumber);
             const slot = pageSlots[pageNumber - 1];
-            if (slot) schedulePage(slot);
+            if (!slot) continue;
+            slot.visible = entry.isIntersecting;
+            if (slot.visible) {
+              schedulePage(slot);
+            } else if (slot.rendered) {
+              discardRenderedPage(slot);
+            }
           }
         }, { rootMargin: '700px 0px' });
 
         for (const slot of pageSlots.slice(1)) observer.observe(slot.container);
       } else {
-        for (const slot of pageSlots.slice(1)) schedulePage(slot);
+        const renderVisiblePages = () => {
+          for (const slot of pageSlots.slice(1)) {
+            const bounds = slot.container.getBoundingClientRect();
+            slot.visible =
+              bounds.top < window.innerHeight + 700 && bounds.bottom > -700;
+            if (slot.visible) {
+              schedulePage(slot);
+            } else if (slot.rendered) {
+              discardRenderedPage(slot);
+            }
+          }
+        };
+        window.addEventListener('scroll', renderVisiblePages, { passive: true });
+        window.addEventListener('resize', renderVisiblePages);
+        renderVisiblePages();
       }
     } catch (error) {
       send({

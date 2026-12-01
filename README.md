@@ -31,6 +31,12 @@ additional native thumbnail package is required.
 `com.pdftoolkit.app` is a provisional Android application ID; replace it with an
 ID under your own domain before publishing to Google Play.
 
+## View a PDF
+
+The built-in viewer reads local PDF data in small byte ranges as pages are
+needed. This avoids loading and Base64-encoding the entire file before display
+and removes the viewer's former 30 MB size cutoff.
+
 ## Split a PDF
 
 Open the **Split** mode on the Merge tab, choose one PDF (up to 50 MB), and

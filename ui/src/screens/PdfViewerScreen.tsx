@@ -7,15 +7,14 @@ import {
   Text,
   View,
 } from 'react-native';
-import { File } from 'expo-file-system';
+import { File, FileMode } from 'expo-file-system';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import MaterialCommunityIcons from '@expo/vector-icons/build/MaterialCommunityIcons';
 import type { RootStackScreenProps } from '../navigation/RootNavigator';
 import { ActionButton } from '../components/ActionButton';
+import { bytesToBase64 } from '../services/binaryEncoding';
 import { openSavedFile } from '../services/localFiles';
 import { buildPdfViewerHtml } from '../services/pdfViewer';
-
-const MAX_INLINE_PDF_BYTES = 30 * 1024 * 1024;
 
 /** Displays a saved PDF inside a WebView without editing capabilities. */
 export function PdfViewerScreen({
@@ -23,13 +22,15 @@ export function PdfViewerScreen({
   route,
 }: RootStackScreenProps<'PdfViewer'>) {
   const { uri, name } = route.params;
-  const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
   const [html, setHtml] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [largeWarning, setLargeWarning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [retryToken, setRetryToken] = useState(0);
   const isMounted = useRef(true);
+  const pdfFile = useRef<File | null>(null);
+  const webView = useRef<{
+    injectJavaScript: (script: string) => void;
+  } | null>(null);
 
   useEffect(() => {
     isMounted.current = true;
@@ -40,28 +41,25 @@ export function PdfViewerScreen({
 
   useEffect(() => {
     let cancelled = false;
-    setPdfBytes(null);
+    pdfFile.current = null;
     setHtml(null);
     setError(null);
-    setLargeWarning(false);
     setLoading(true);
+    let activeFile: File | null = null;
 
     async function readPdf(): Promise<void> {
       try {
         const file = new File(uri);
+        activeFile = file;
         if (!file.exists) throw new Error('File not found');
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        if (bytes.byteLength === 0) throw new Error('The PDF file is empty.');
+        const fileSize = file.size;
+        if (typeof fileSize !== 'number' || fileSize <= 0) {
+          throw new Error('The PDF file is empty or its size is unavailable.');
+        }
         if (cancelled) return;
 
-        setPdfBytes(bytes);
-        if (bytes.byteLength > MAX_INLINE_PDF_BYTES) {
-          setLargeWarning(true);
-          setLoading(false);
-          return;
-        }
-
-        const viewerHtml = await buildPdfViewerHtml(bytes);
+        pdfFile.current = file;
+        const viewerHtml = await buildPdfViewerHtml(fileSize);
         if (!cancelled) setHtml(viewerHtml);
       } catch (reason) {
         if (!cancelled) {
@@ -76,26 +74,55 @@ export function PdfViewerScreen({
     void readPdf();
     return () => {
       cancelled = true;
+      if (pdfFile.current === activeFile) pdfFile.current = null;
     };
   }, [retryToken, uri]);
 
-  const continueLargePdf = useCallback(async () => {
-    if (!pdfBytes) return;
-    setLargeWarning(false);
-    setError(null);
-    setLoading(true);
-    try {
-      const viewerHtml = await buildPdfViewerHtml(pdfBytes);
-      if (isMounted.current) setHtml(viewerHtml);
-    } catch (reason) {
-      if (isMounted.current) {
+  const readPdfRange = useCallback(
+    async (requestId: number, begin: number, end: number) => {
+      const file = pdfFile.current;
+      if (!file || !isMounted.current) return;
+      try {
+        if (
+          !Number.isSafeInteger(requestId) ||
+          !Number.isSafeInteger(begin) ||
+          !Number.isSafeInteger(end) ||
+          begin < 0 ||
+          end <= begin ||
+          end > (file.size ?? 0) ||
+          end - begin > 1024 * 1024
+        ) {
+          throw new Error('The PDF viewer requested an invalid byte range.');
+        }
+
+        const handle = file.open(FileMode.ReadOnly);
+        let bytes: Uint8Array;
+        try {
+          handle.offset = begin;
+          bytes = await handle.readBytes(end - begin);
+        } finally {
+          handle.close();
+        }
+        if (bytes.byteLength !== end - begin) {
+          throw new Error('The PDF file could not provide the requested data.');
+        }
+        if (!isMounted.current || pdfFile.current !== file) return;
+
+        const base64 = bytesToBase64(bytes);
+        webView.current?.injectJavaScript(
+          `window.providePdfRange(${requestId},${begin},${JSON.stringify(base64)}); true;`,
+        );
+      } catch (reason) {
+        if (!isMounted.current || pdfFile.current !== file) return;
+        setHtml(null);
         const detail =
-          reason instanceof Error ? reason.message : 'Unknown PDF.js error.';
-        setError(`Could not prepare the PDF viewer: ${detail}`);
+          reason instanceof Error ? reason.message : 'Unknown file error.';
+        setError(`Could not read PDF data: ${detail}`);
         setLoading(false);
       }
-    }
-  }, [pdfBytes]);
+    },
+    [],
+  );
 
   const openInAnotherApp = useCallback(async () => {
     try {
@@ -119,7 +146,17 @@ export function PdfViewerScreen({
         ) {
           throw new Error('Invalid viewer response.');
         }
-        if (message.type === 'ready') {
+        if (
+          message.type === 'range-request' &&
+          'requestId' in message &&
+          typeof message.requestId === 'number' &&
+          'begin' in message &&
+          typeof message.begin === 'number' &&
+          'end' in message &&
+          typeof message.end === 'number'
+        ) {
+          void readPdfRange(message.requestId, message.begin, message.end);
+        } else if (message.type === 'ready') {
           setLoading(false);
         } else if (message.type === 'error') {
           setHtml(null);
@@ -136,7 +173,7 @@ export function PdfViewerScreen({
         setLoading(false);
       }
     },
-    [],
+    [readPdfRange],
   );
 
   return (
@@ -157,6 +194,20 @@ export function PdfViewerScreen({
 
       {html && !error ? (
         <WebView
+          ref={(instance) => {
+            if (
+              typeof instance === 'object' &&
+              instance !== null &&
+              'injectJavaScript' in instance &&
+              typeof instance.injectJavaScript === 'function'
+            ) {
+              webView.current = {
+                injectJavaScript: instance.injectJavaScript.bind(instance),
+              };
+            } else {
+              webView.current = null;
+            }
+          }}
           source={{ html, baseUrl: 'about:blank' }}
           originWhitelist={['*']}
           javaScriptEnabled
@@ -176,33 +227,10 @@ export function PdfViewerScreen({
         />
       ) : null}
 
-      {loading && !largeWarning && !error ? (
+      {loading && !error ? (
         <View style={styles.overlay}>
           <ActivityIndicator size="large" color="#2457D6" />
           <Text style={styles.statusText}>Loading PDF…</Text>
-        </View>
-      ) : null}
-
-      {largeWarning ? (
-        <View style={styles.messagePanel}>
-          <MaterialCommunityIcons
-            name="file-alert-outline"
-            size={44}
-            color="#B45309"
-          />
-          <Text style={styles.messageTitle}>PDF is large and may be slow.</Text>
-          <Text style={styles.messageBody}>
-            This file is over 30 MB. Rendering it may take longer and use more
-            memory.
-          </Text>
-          <View style={styles.buttons}>
-            <ActionButton title="Continue" onPress={() => void continueLargePdf()} />
-            <ActionButton
-              title="Open in another app"
-              onPress={() => void openInAnotherApp()}
-              secondary
-            />
-          </View>
         </View>
       ) : null}
 
