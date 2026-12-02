@@ -1,4 +1,6 @@
-import { degrees, PDFDocument, rgb } from 'pdf-lib';
+import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
+import { File } from 'expo-file-system';
+import { PDFDocument, rgb } from 'pdf-lib';
 import type { ImageInput } from './imagePicker';
 import type { ScannerPageSize } from './scannerProjects';
 
@@ -24,12 +26,44 @@ export async function createImagePdf(
   const output = await PDFDocument.create();
   for (let index = 0; index < images.length; index += 1) {
     const imageInput = images[index];
+    let normalizedFile: File | null = null;
+    let rotatedFile: File | null = null;
     try {
-      const response = await fetch(imageInput.uri);
-      if (!response.ok) {
+      const format =
+        imageInput.mimeType === 'image/png'
+          ? SaveFormat.PNG
+          : SaveFormat.JPEG;
+
+      // Re-saving the source applies platform EXIF/orientation decoding before
+      // the user-selected clockwise rotation is applied.
+      const normalized = await manipulateAsync(imageInput.uri, [], {
+        compress: 1,
+        format,
+      });
+      normalizedFile = new File(normalized.uri);
+
+      const clockwiseRotation =
+        ((imageInput.rotation % 360) + 360) % 360;
+      let finalImage = normalized;
+      if (clockwiseRotation !== 0) {
+        const rotated = await manipulateAsync(normalized.uri, [
+          { rotate: clockwiseRotation },
+        ], {
+          compress: 1,
+          format,
+        });
+        rotatedFile = new File(rotated.uri);
+        finalImage = rotated;
+      }
+
+      if (!normalizedFile.exists) {
         throw new Error(`Could not read ${imageInput.name}.`);
       }
-      const imageBytes = new Uint8Array(await response.arrayBuffer());
+      const finalFile = rotatedFile ?? normalizedFile;
+      if (!finalFile.exists) {
+        throw new Error(`Could not read ${imageInput.name}.`);
+      }
+      const imageBytes = await finalFile.bytes();
       if (imageBytes.length === 0) {
         throw new Error(`Could not read ${imageInput.name}.`);
       }
@@ -38,16 +72,11 @@ export async function createImagePdf(
         imageInput.mimeType === 'image/png'
           ? await output.embedPng(imageBytes)
           : await output.embedJpg(imageBytes);
-      const clockwiseRotation =
-        ((imageInput.rotation % 360) + 360) % 360;
-      const pdfRotation = (360 - clockwiseRotation) % 360;
-      const isSideways =
-        clockwiseRotation === 90 || clockwiseRotation === 270;
       const naturalSize = embedded.size();
-      const visibleWidth = isSideways ? naturalSize.height : naturalSize.width;
-      const visibleHeight = isSideways ? naturalSize.width : naturalSize.height;
-      const pageWidth = pageSize === 'a4' ? A4_WIDTH : visibleWidth;
-      const pageHeight = pageSize === 'a4' ? A4_HEIGHT : visibleHeight;
+      const pageWidth =
+        pageSize === 'a4' ? A4_WIDTH : naturalSize.width;
+      const pageHeight =
+        pageSize === 'a4' ? A4_HEIGHT : naturalSize.height;
       const page = output.addPage([pageWidth, pageHeight]);
       if (pageSize === 'a4') {
         page.drawRectangle({
@@ -61,40 +90,26 @@ export async function createImagePdf(
 
       const margin = pageSize === 'a4' ? PAGE_MARGIN : 0;
       const scale = Math.min(
-        (pageWidth - margin * 2) / visibleWidth,
-        (pageHeight - margin * 2) / visibleHeight,
+        (pageWidth - margin * 2) / naturalSize.width,
+        (pageHeight - margin * 2) / naturalSize.height,
       );
       const zoomedScale = scale * imageInput.zoomScale;
-      const fittedWidth = visibleWidth * zoomedScale;
-      const fittedHeight = visibleHeight * zoomedScale;
+      const fittedWidth = naturalSize.width * zoomedScale;
+      const fittedHeight = naturalSize.height * zoomedScale;
+
+      // offsetY is stored in React Native's top-left coordinate system:
+      // positive offsets move the image down. PDF-lib uses bottom-left
+      // coordinates, so positive UI Y is translated to negative PDF Y.
       const centerX = pageWidth * (0.5 + imageInput.offsetX);
       const centerY = pageHeight * (0.5 - imageInput.offsetY);
-
-      let x = centerX - fittedWidth / 2;
-      let y = centerY - fittedHeight / 2;
-      let drawWidth = fittedWidth;
-      let drawHeight = fittedHeight;
-      if (pdfRotation === 90) {
-        x = centerX + fittedWidth / 2;
-        y = centerY - fittedHeight / 2;
-        drawWidth = fittedHeight;
-        drawHeight = fittedWidth;
-      } else if (pdfRotation === 180) {
-        x = centerX + fittedWidth / 2;
-        y = centerY + fittedHeight / 2;
-      } else if (pdfRotation === 270) {
-        x = centerX - fittedWidth / 2;
-        y = centerY + fittedHeight / 2;
-        drawWidth = fittedHeight;
-        drawHeight = fittedWidth;
-      }
+      const x = centerX - fittedWidth / 2;
+      const y = centerY - fittedHeight / 2;
 
       page.drawImage(embedded, {
         x,
         y,
-        width: drawWidth,
-        height: drawHeight,
-        rotate: degrees(pdfRotation),
+        width: fittedWidth,
+        height: fittedHeight,
       });
       onProgress?.(index + 1, images.length);
     } catch (reason) {
@@ -110,6 +125,21 @@ export async function createImagePdf(
       throw new Error(
         `Could not read ${imageInput.name}. It may be damaged or unsupported.`,
       );
+    } finally {
+      if (normalizedFile?.exists) {
+        try {
+          normalizedFile.delete();
+        } catch {
+          // Temporary image cleanup is best effort.
+        }
+      }
+      if (rotatedFile?.exists) {
+        try {
+          rotatedFile.delete();
+        } catch {
+          // Temporary rotated image cleanup is best effort.
+        }
+      }
     }
   }
 

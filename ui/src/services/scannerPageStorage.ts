@@ -19,10 +19,9 @@ export async function persistScannerPage(
     directory,
     `page-${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${extension}`,
   );
-  const response = await fetch(sourceUri);
-  if (!response.ok) throw new Error(`Could not read ${name}.`);
-
-  const bytes = new Uint8Array(await response.arrayBuffer());
+  const sourceFile = new File(sourceUri);
+  if (!sourceFile.exists) throw new Error(`Could not read ${name}.`);
+  const bytes = await sourceFile.bytes();
   if (bytes.length === 0) throw new Error(`Could not read ${name}.`);
 
   file.create();

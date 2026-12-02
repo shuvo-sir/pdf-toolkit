@@ -83,11 +83,11 @@ export async function saveScannerProject(
       directory,
       `page-${index + 1}-${Math.random().toString(36).slice(2, 8)}.${extension}`,
     );
-    const response = await fetch(image.uri);
-    if (!response.ok) {
+    const sourceFile = new File(image.uri);
+    if (!sourceFile.exists) {
       throw new Error(`Could not save the source page ${image.name}.`);
     }
-    const bytes = new Uint8Array(await response.arrayBuffer());
+    const bytes = await sourceFile.bytes();
     if (bytes.length === 0) {
       throw new Error(`Could not save the source page ${image.name}.`);
     }
