@@ -2,7 +2,7 @@
   "expo": {
     "name": "PDF Toolkit",
     "slug": "pdf-toolkit",
-    "version": "1.0.0",
+    "version": "1.1.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "ios": {
@@ -12,7 +12,7 @@
       }
     },
     "android": {
-      "package": "com.pdftoolkit.app",
+      "package": "com.shuvix.pdftoolkit",
       "blockedPermissions": [
         "android.permission.MANAGE_EXTERNAL_STORAGE",
         "android.permission.READ_EXTERNAL_STORAGE",
