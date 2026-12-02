@@ -13,7 +13,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/build/MaterialCommunityIc
 import type { RootStackScreenProps } from '../navigation/RootNavigator';
 import { ActionButton } from '../components/ActionButton';
 import { bytesToBase64 } from '../services/binaryEncoding';
-import { openSavedFile } from '../services/localFiles';
+import { openSavedFile, preparePdfForViewer } from '../services/localFiles';
 import { buildPdfViewerHtml } from '../services/pdfViewer';
 
 /** Displays a saved PDF inside a WebView without editing capabilities. */
@@ -28,6 +28,7 @@ export function PdfViewerScreen({
   const [retryToken, setRetryToken] = useState(0);
   const isMounted = useRef(true);
   const pdfFile = useRef<File | null>(null);
+  const temporaryPdfFile = useRef<File | null>(null);
   const webView = useRef<{
     injectJavaScript: (script: string) => void;
   } | null>(null);
@@ -36,6 +37,14 @@ export function PdfViewerScreen({
     isMounted.current = true;
     return () => {
       isMounted.current = false;
+      if (temporaryPdfFile.current?.exists) {
+        try {
+          temporaryPdfFile.current.delete();
+        } catch {
+          // Temporary cache cleanup is best effort.
+        }
+      }
+      temporaryPdfFile.current = null;
     };
   }, []);
 
@@ -49,7 +58,19 @@ export function PdfViewerScreen({
 
     async function readPdf(): Promise<void> {
       try {
-        const file = new File(uri);
+        const file = await preparePdfForViewer(uri, name);
+        if (cancelled) {
+          if (uri.startsWith('content://') && file.exists) {
+            try {
+              file.delete();
+            } catch {
+              // Temporary cache cleanup is best effort.
+            }
+          }
+          return;
+        }
+        if (uri.startsWith('content://')) temporaryPdfFile.current = file;
+        else temporaryPdfFile.current = null;
         activeFile = file;
         if (!file.exists) throw new Error('File not found');
         const fileSize = file.size;
@@ -75,6 +96,14 @@ export function PdfViewerScreen({
     return () => {
       cancelled = true;
       if (pdfFile.current === activeFile) pdfFile.current = null;
+      if (temporaryPdfFile.current?.exists) {
+        try {
+          temporaryPdfFile.current.delete();
+        } catch {
+          // Temporary cache cleanup is best effort.
+        }
+      }
+      temporaryPdfFile.current = null;
     };
   }, [retryToken, uri]);
 

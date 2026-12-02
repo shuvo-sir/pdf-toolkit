@@ -27,6 +27,50 @@ export interface SavedFile {
 
 const CONTENT_URI_PREFIX = 'content://';
 
+/**
+ * Copies a MediaStore PDF into app cache for range-based PDF.js viewing.
+ *
+ * @param uri Android content URI or private file URI.
+ * @param name Suggested filename for the temporary copy.
+ * @returns A private file with a file:// URI.
+ * @throws If a content URI cannot be copied or the copy is empty.
+ */
+export async function preparePdfForViewer(
+  uri: string,
+  name: string,
+): Promise<File> {
+  if (!uri.startsWith(CONTENT_URI_PREFIX)) {
+    return new File(uri);
+  }
+
+  const directory = new Directory(Paths.cache, 'pdf-viewer');
+  directory.create({ intermediates: true, idempotent: true });
+  const safeName = name
+    .replace(/\.pdf$/i, '')
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-')
+    .replace(/[. ]+$/g, '')
+    .trim();
+  const fileName = `viewer-${Date.now()}-${safeName || 'document'}.pdf`;
+  const file = new File(directory, fileName);
+
+  try {
+    await FileSystem.copyAsync({ from: uri, to: file.uri });
+  } catch {
+    throw new Error('Could not copy the PDF from device storage for viewing.');
+  }
+  if (!file.exists || file.size <= 0) {
+    if (file.exists) {
+      try {
+        file.delete();
+      } catch {
+        // Keep the original copy error as the user-facing failure.
+      }
+    }
+    throw new Error('The PDF is empty or could not be read.');
+  }
+  return file;
+}
+
 /** Ensures the private merged-PDF directory exists and returns its URI. */
 export async function ensureMergedDir(): Promise<string> {
   const directory = new Directory(Paths.document, 'merged');

@@ -1,4 +1,5 @@
 import { PDFDocument } from 'pdf-lib';
+import { File } from 'expo-file-system';
 import type { PdfInput } from '@pdf-toolkit/shared';
 import { MAX_INPUT_BYTES } from './documentPicker';
 
@@ -30,33 +31,17 @@ export async function mergePdfFiles(files: PdfInput[]): Promise<Uint8Array> {
   const output = await PDFDocument.create();
   for (const file of files) {
     try {
-      console.log('Reading PDF URI:', file.uri);
-      const response = await fetch(file.uri);
-      if (!response.ok) {
-        throw new PdfMergeError(
-          `Could not read ${file.name} (HTTP ${response.status}).`,
-          'invalid',
-        );
+      const localFile = new File(file.uri);
+      if (!localFile.exists) {
+        throw new PdfMergeError(`Could not find ${file.name}.`, 'invalid');
       }
-
-      const arrayBuffer = await response.arrayBuffer();
-      const inputBytes = new Uint8Array(arrayBuffer);
+      const inputBytes = await localFile.bytes();
       if (inputBytes.length === 0) {
         throw new PdfMergeError(
           `File ${file.name} is empty or unreadable. Please re-pick it.`,
           'invalid',
         );
       }
-
-      const hexPreview = Array.from(inputBytes.slice(0, 8))
-        .map((byte) => byte.toString(16).padStart(2, '0'))
-        .join(' ');
-      console.log('[PDF DEBUG] byte length:', inputBytes.length);
-      console.log('[PDF DEBUG] first 8 bytes (hex):', hexPreview);
-      console.log(
-        '[PDF DEBUG] first 8 bytes (ascii):',
-        String.fromCharCode(...inputBytes.slice(0, 8)),
-      );
 
       const source = await PDFDocument.load(inputBytes, { ignoreEncryption: true });
       if (source.isEncrypted) {
