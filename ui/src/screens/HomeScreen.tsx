@@ -12,6 +12,7 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from '@expo/vector-icons/build/MaterialCommunityIcons';
+import { AdBanner } from '../components/AdBanner';
 import type { RootTabScreenProps } from '../navigation/RootNavigator';
 import { listSavedFiles, type SavedFile } from '../services/localFiles';
 
@@ -78,7 +79,10 @@ export function HomeScreen({
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.content}
+      >
         <View style={styles.header}>
           <View>
             <Text style={styles.appName}>PDF Toolkit</Text>
@@ -210,6 +214,7 @@ export function HomeScreen({
           ))}
         </View>
       </ScrollView>
+      <AdBanner />
     </SafeAreaView>
   );
 }
@@ -221,7 +226,8 @@ function formatSize(bytes: number): string {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#F6F8FC' },
-  content: { padding: 20, paddingBottom: 32 },
+  scrollView: { flex: 1 },
+  content: { padding: 20, paddingBottom: 40 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

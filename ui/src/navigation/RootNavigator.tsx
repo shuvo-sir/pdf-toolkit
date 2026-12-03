@@ -15,6 +15,7 @@ import { PdfToImageScreen } from '../screens/PdfToImageScreen';
 import { PdfViewerScreen } from '../screens/PdfViewerScreen';
 import { ScannerScreen } from '../screens/ScannerScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
+import { SignatureScreen } from '../screens/SignatureScreen';
 import { SplitScreen } from '../screens/SplitScreen';
 import { ToolsScreen } from '../screens/ToolsScreen';
 import { WatermarkScreen } from '../screens/WatermarkScreen';
@@ -32,6 +33,7 @@ export type RootStackParamList = {
   Compress: undefined;
   Split: undefined;
   Watermark: undefined;
+  Signature: undefined;
   PdfToImage: undefined;
   Scanner:
     | { scannerProjectId?: string; scannerProjectLoadId?: number }
@@ -133,6 +135,11 @@ export function RootNavigator() {
           name="Watermark"
           component={WatermarkScreen}
           options={{ headerShown: true, title: 'Watermark & Numbers' }}
+        />
+        <Stack.Screen
+          name="Signature"
+          component={SignatureScreen}
+          options={{ headerShown: true, title: 'Sign PDF' }}
         />
         <Stack.Screen
           name="PdfToImage"

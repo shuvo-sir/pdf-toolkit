@@ -16,6 +16,7 @@ type ToolRoute =
   | 'Split'
   | 'Compress'
   | 'Watermark'
+  | 'Signature'
   | 'PdfToImage'
   | 'Files';
 
@@ -89,6 +90,12 @@ export function ToolsScreen({
       title: 'Watermark',
       icon: 'watermark',
       route: 'Watermark',
+    },
+    {
+      id: 'signature',
+      title: 'Sign PDF',
+      icon: 'draw',
+      route: 'Signature',
     },
     {
       id: 'pdf-to-image',

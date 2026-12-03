@@ -13,6 +13,7 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from '@expo/vector-icons/build/MaterialCommunityIcons';
+import { AdBanner } from '../components/AdBanner';
 import {
   deleteSavedFile,
   listSavedFiles,
@@ -392,6 +393,7 @@ export function FilesScreen({
           )}
         />
       )}
+      <AdBanner />
     </SafeAreaView>
   );
 }
@@ -448,7 +450,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
   },
   emptyText: { color: '#687385', fontSize: 15, textAlign: 'center', marginTop: 14 },
-  list: { paddingHorizontal: 16, paddingBottom: 20 },
+  list: { paddingHorizontal: 16, paddingBottom: 60 },
   recentSection: { marginBottom: 12 },
   recentTitle: {
     color: '#17233B',
