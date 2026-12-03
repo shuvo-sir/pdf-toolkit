@@ -65,6 +65,8 @@ Anything else → **ask first**.
 | 9 | Password protect/unlock (needs native module) | ⬜ deferred |
 | 10 | PDF → Word (.docx) — may need backend | ⬜ deferred |
 
+**Analysis issues:** P0 and P1 issues are ✅ complete.
+
 Sprint 1.7: GitHub Actions APK builds (workaround for EAS quota). 3 workflows: Gradle (no quota), EAS preview, EAS dev client.
 
 **Post-launch:** PDF editing (add text annotations, fill form fields) — premium
@@ -231,7 +233,8 @@ Then STOP and wait for approval. Approval must include the words
 multiple-choice question.
 
 Daily iteration loop:
-1. JS-only changes: `cd ui && npx expo start` (use Expo Go)
+1. Use the installed Dev Client: `cd ui && npx expo start --dev-client`
+   (the current app is not run in Expo Go).
 2. Native features (new packages): trigger `build-dev-client-gradle.yml`
    workflow, download + install app-dev-client APK, then use
    `npx expo start --dev-client`
@@ -253,11 +256,15 @@ pdf-toolkit/
 ├── .editorconfig
 ├── README.md
 ├── PROJECT.md
+├── .github/
+│   └── workflows/
+│       └── ci.yml
 ├── ui/
 │   ├── App.tsx
 │   ├── index.ts
 │   ├── app.json
 │   ├── metro.config.js
+│   ├── jest.config.js
 │   ├── package.json
 │   ├── tsconfig.json
 │   ├── assets/
@@ -279,12 +286,17 @@ pdf-toolkit/
 │       │   ├── FilesScreen.tsx
 │       │   ├── MergePdfScreen.tsx
 │       │   └── PdfViewerScreen.tsx
-│       └── services/
-│           ├── binaryEncoding.ts
-│           ├── documentPicker.ts
-│           ├── localFiles.ts
-│           ├── pdfMerge.ts
-│           └── pdfViewer.ts
+│       ├── services/
+│       │   ├── binaryEncoding.ts
+│       │   ├── documentPicker.ts
+│       │   ├── localFiles.ts
+│       │   ├── pdfMerge.ts
+│       │   ├── pdfStamp.ts             # planned
+│       │   ├── pdfViewer.ts
+│       │   └── storageCleanup.ts
+│       └── __tests__/
+│           ├── binaryEncoding.test.ts
+│           └── pdfMerge.test.ts
 └── packages/
     └── shared/
         ├── package.json
@@ -344,3 +356,14 @@ Prefer: (a) existing Expo modules, (b) pure JS libraries, (c) hosting
 a real Android build environment locally before touching Kotlin.
 **Consequence:** Slower to add bleeding-edge native features, but
 every sprint ends with a working build.
+
+### ADR-010: Testing and CI
+**Status:** Accepted
+**Context:** Establish a fast regression baseline for critical pure logic and
+automatically validate changes before they land on `main`.
+**Decision:** Use Jest with `jest-expo` for unit tests of pure TypeScript
+services, and GitHub Actions to run the Jest suite and TypeScript typecheck on
+pushes and pull requests targeting `main`. APK builds remain in their separate
+Gradle workflows.
+**Consequence:** Core encoding and PDF merge behavior can be checked locally
+and in CI without running UI or device tests.

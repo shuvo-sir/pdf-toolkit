@@ -9,27 +9,46 @@ Documents are processed on-device and are never uploaded.
 - Node.js and npm
 - Android Studio with an Android SDK and an available emulator or device
 
-## Install and run
+## Quick Start
 
 From the repository root:
 
 ```powershell
-npm install
+npm ci
 cd ui
-npm install @react-navigation/native @react-navigation/native-stack
-npx expo install expo-dev-client react-native-screens react-native-safe-area-context
-npx expo install expo-document-picker expo-file-system expo-sharing
-npm install pdf-lib react-native-blob-util
-npx expo-doctor
 npx expo prebuild --platform android
 npx expo run:android
 ```
+
+This app uses an **Expo Dev Client**, not Expo Go. After the native app is
+installed, start Metro for subsequent development sessions with
+`npx expo start --dev-client` from `ui/`.
 
 `expo-file-system/legacy` is intentionally used for SAF and Base64 file I/O.
 The Split tool uses bundled PDF.js for offline thumbnails and preview; no
 additional native thumbnail package is required.
 `com.pdftoolkit.app` is a provisional Android application ID; replace it with an
 ID under your own domain before publishing to Google Play.
+
+## Architecture
+
+The viewer and page previews use bundled PDF.js (`pdfjs-dist`) for local,
+offline rendering. PDF document operations use `pdf-lib` for reading,
+combining, splitting, and creating PDF files. Processing stays on-device.
+
+## GitHub Actions builds
+
+The Gradle APK workflows are separate from CI and are started manually from the
+Actions tab:
+
+- [`build-dev-client-gradle.yml`](./.github/workflows/build-dev-client-gradle.yml)
+  creates a debug development-client APK. It connects to Metro while the app
+  is being developed.
+- [`build-gradle-apk.yml`](./.github/workflows/build-gradle-apk.yml) creates a
+  standalone release APK that does not require Metro.
+
+The `CI` workflow checks TypeScript and runs Jest tests on pushes and pull
+requests targeting `main`; it does not build APKs.
 
 ## View a PDF
 
@@ -42,22 +61,23 @@ and removes the viewer's former 30 MB size cutoff.
 Open the **Split** mode on the Merge tab, choose one PDF (up to 50 MB), and
 select pages from the thumbnail grid or enter comma-separated pages and
 inclusive ranges such as `1, 3-5`. Preview the selected pages, then export them
-as a new PDF saved privately in My Files. Password-protected and damaged PDFs
-show an error instead of producing an incomplete output.
+as a new PDF saved in My Files. Password-protected and damaged PDFs show an
+error instead of producing an incomplete output.
 
 ## Export PDF pages as images
 
 Open **PDF → Image** on the Merge tab and choose a PDF up to 50 MB. Select all
 pages from the thumbnail grid, or enter individual page numbers and ranges such
 as `1, 3-5`. Preview the selected pages, choose PNG or JPG, and export. Pages are
-rendered and saved one at a time; the images stay in app-private storage and can
-be shared individually from My Files.
+rendered and saved one at a time; the images stay on-device and can be shared
+individually from My Files.
 
 ## Checks
 
 ```powershell
-cd ..
 npm run typecheck
+cd ui
+npm test
 ```
 
 See [PROJECT.md](./PROJECT.md) for product constraints, sprint scope, and device
