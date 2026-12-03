@@ -1,16 +1,59 @@
-import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from '@expo/vector-icons/build/MaterialCommunityIcons';
 import type { ComponentProps } from 'react';
 import type { RootTabScreenProps } from '../navigation/RootNavigator';
 
+type ToolRoute =
+  | 'Scanner'
+  | 'Merge'
+  | 'Split'
+  | 'Compress'
+  | 'Watermark'
+  | 'PdfToImage'
+  | 'Files';
+
 type Tool = {
   id: string;
   title: string;
-  category: string;
   icon: ComponentProps<typeof MaterialCommunityIcons>['name'];
-  onPress: () => void;
+  route: ToolRoute;
 };
+
+type ToolCardProps = {
+  icon: Tool['icon'];
+  title: string;
+  route: ToolRoute;
+  navigation: RootTabScreenProps<'Tools'>['navigation'];
+};
+
+/** Provides one navigable tool tile in the tools grid. */
+function ToolCard({ icon, title, route, navigation }: ToolCardProps) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      onPress={() => navigation.navigate(route)}
+      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+    >
+      <View style={styles.iconBox}>
+        <MaterialCommunityIcons name={icon} size={27} color="#2457D6" />
+      </View>
+      <Text style={styles.toolTitle}>{title}</Text>
+      <MaterialCommunityIcons
+        name="chevron-right"
+        size={21}
+        color="#8792A5"
+      />
+    </Pressable>
+  );
+}
 
 /** Lists available PDF Toolkit operations in a navigable grid. */
 export function ToolsScreen({
@@ -20,64 +63,46 @@ export function ToolsScreen({
     {
       id: 'scanner',
       title: 'Document Scanner',
-      category: 'Scan',
       icon: 'scanner',
-      onPress: () => navigation.navigate('Scanner'),
+      route: 'Scanner',
     },
     {
       id: 'merge',
       title: 'Merge PDFs',
-      category: 'Organize',
       icon: 'file-document-multiple-outline',
-      onPress: () => navigation.navigate('Merge'),
+      route: 'Merge',
     },
     {
       id: 'split',
       title: 'Split PDF',
-      category: 'Organize',
       icon: 'content-cut',
-      onPress: () => navigation.navigate('Split'),
-    },
-    {
-      id: 'pdf-to-image',
-      title: 'PDF to Image',
-      category: 'Convert',
-      icon: 'file-image-outline',
-      onPress: () => navigation.navigate('PdfToImage'),
-    },
-    {
-      id: 'image-to-pdf',
-      title: 'Image to PDF',
-      category: 'Convert',
-      icon: 'image-multiple-outline',
-      onPress: () => navigation.navigate('Scanner'),
+      route: 'Split',
     },
     {
       id: 'compress',
       title: 'Compress PDF',
-      category: 'Optimize',
       icon: 'arrow-collapse-all',
-      onPress: () => navigation.navigate('Compress'),
+      route: 'Compress',
     },
     {
-      id: 'sign',
-      title: 'Sign PDF',
-      category: 'Edit',
-      icon: 'draw',
-      onPress: () => showComingSoon('Sign PDF'),
+      id: 'watermark',
+      title: 'Watermark',
+      icon: 'watermark',
+      route: 'Watermark',
     },
     {
-      id: 'ocr',
-      title: 'OCR',
-      category: 'Edit',
-      icon: 'text-recognition',
-      onPress: () => showComingSoon('OCR'),
+      id: 'pdf-to-image',
+      title: 'PDF to Image',
+      icon: 'file-image-outline',
+      route: 'PdfToImage',
+    },
+    {
+      id: 'image-to-pdf',
+      title: 'Image to PDF',
+      icon: 'image-multiple-outline',
+      route: 'Scanner',
     },
   ];
-
-  function showComingSoon(toolName: string) {
-    Alert.alert('Coming Soon', `${toolName} is coming soon.`);
-  }
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -89,32 +114,19 @@ export function ToolsScreen({
         columnWrapperStyle={styles.row}
         ListHeaderComponent={
           <View style={styles.heading}>
-            <Text style={styles.title}>Tools</Text>
+            <Text style={styles.title}>All Tools</Text>
             <Text style={styles.description}>
               Choose a tool to work with your documents.
             </Text>
           </View>
         }
         renderItem={({ item }) => (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={item.title}
-            onPress={item.onPress}
-            style={({ pressed }) => [
-              styles.card,
-              pressed && styles.pressed,
-            ]}
-          >
-            <View style={styles.iconBox}>
-              <MaterialCommunityIcons
-                name={item.icon}
-                size={27}
-                color="#2457D6"
-              />
-            </View>
-            <Text style={styles.category}>{item.category}</Text>
-            <Text style={styles.toolTitle}>{item.title}</Text>
-          </Pressable>
+          <ToolCard
+            icon={item.icon}
+            title={item.title}
+            route={item.route}
+            navigation={navigation}
+          />
         )}
       />
     </SafeAreaView>
@@ -131,6 +143,7 @@ const styles = StyleSheet.create({
   card: {
     flex: 1,
     minHeight: 128,
+    justifyContent: 'space-between',
     padding: 14,
     backgroundColor: '#FFFFFF',
     borderRadius: 14,
@@ -142,19 +155,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#EEF3FF',
     borderRadius: 12,
-    marginBottom: 12,
-  },
-  category: {
-    color: '#687385',
-    fontSize: 10,
-    fontWeight: '700',
-    textTransform: 'uppercase',
   },
   toolTitle: {
+    flex: 1,
     color: '#17233B',
     fontSize: 14,
     fontWeight: '700',
-    marginTop: 4,
+    marginTop: 12,
   },
   pressed: { opacity: 0.72 },
 });

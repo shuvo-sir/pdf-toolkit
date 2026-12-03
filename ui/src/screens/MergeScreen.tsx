@@ -29,7 +29,7 @@ export function MergeScreen({
     resetMerge,
   } = useMergePdf();
   const openFiles = () =>
-    navigation.navigate('Tabs', { screen: 'Files' });
+    navigation.navigate('MainTabs', { screen: 'Files' });
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>

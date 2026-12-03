@@ -93,6 +93,14 @@ export async function saveCompressedBytes(bytes: Uint8Array): Promise<SavedFile>
   return savePdfBytes(bytes, 'compressed');
 }
 
+/** Saves a watermarked or page-numbered PDF to My Files. */
+export async function saveStampedBytes(
+  bytes: Uint8Array,
+  kind: 'watermark' | 'numbers',
+): Promise<SavedFile> {
+  return savePdfBytes(bytes, kind === 'watermark' ? 'watermarked' : 'numbered');
+}
+
 /** Saves an image-generated PDF to My Files on the current platform. */
 export async function saveImagePdfBytes(bytes: Uint8Array): Promise<SavedFile> {
   return savePdfBytes(bytes, 'image-to-pdf');
@@ -205,7 +213,13 @@ export async function migratePrivateFiles(): Promise<number> {
 /** Writes a generated PDF to Documents/PDFToolkit on Android or private storage on iOS. */
 async function savePdfBytes(
   bytes: Uint8Array,
-  prefix: 'merged' | 'split' | 'compressed' | 'image-to-pdf',
+  prefix:
+    | 'merged'
+    | 'split'
+    | 'compressed'
+    | 'watermarked'
+    | 'numbered'
+    | 'image-to-pdf',
   requestedName?: string,
 ): Promise<SavedFile> {
   if (Platform.OS === 'android') {

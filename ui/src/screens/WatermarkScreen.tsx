@@ -1,0 +1,287 @@
+import { useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import MaterialCommunityIcons from '@expo/vector-icons/build/MaterialCommunityIcons';
+import { ActionButton } from '../components/ActionButton';
+import type { RootStackScreenProps } from '../navigation/RootNavigator';
+import { pickPdfFile } from '../services/documentPicker';
+import { addPageNumbers, addWatermark } from '../services/pdfStamp';
+import {
+  saveStampedBytes,
+  type SavedFile,
+} from '../services/localFiles';
+import type { PdfInput } from '@pdf-toolkit/shared';
+
+type StampMode = 'watermark' | 'numbers';
+
+/** Adds a text watermark or page numbers to a selected PDF. */
+export function WatermarkScreen({
+  navigation,
+}: RootStackScreenProps<'Watermark'>) {
+  const [file, setFile] = useState<PdfInput | null>(null);
+  const [mode, setMode] = useState<StampMode>('watermark');
+  const [watermarkText, setWatermarkText] = useState('CONFIDENTIAL');
+  const [isPicking, setIsPicking] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [savedFile, setSavedFile] = useState<SavedFile | null>(null);
+
+  async function choosePdf(): Promise<void> {
+    setIsPicking(true);
+    try {
+      const selected = await pickPdfFile();
+      if (!selected) return;
+      setFile(selected);
+      setSavedFile(null);
+    } catch (reason) {
+      showError(reason);
+    } finally {
+      setIsPicking(false);
+    }
+  }
+
+  async function applyChanges(): Promise<void> {
+    if (!file || isProcessing) return;
+    if (mode === 'watermark' && !watermarkText.trim()) {
+      Alert.alert('Watermark required', 'Enter text to use as the watermark.');
+      return;
+    }
+
+    setIsProcessing(true);
+    setSavedFile(null);
+    try {
+      const bytes =
+        mode === 'watermark'
+          ? await addWatermark(file.uri, watermarkText)
+          : await addPageNumbers(file.uri);
+      setSavedFile(await saveStampedBytes(bytes, mode));
+    } catch (reason) {
+      showError(reason);
+    } finally {
+      setIsProcessing(false);
+    }
+  }
+
+  function showError(reason: unknown): void {
+    const message =
+      reason instanceof Error ? reason.message : 'Please try again.';
+    if (/encrypt|password/i.test(message)) {
+      Alert.alert(
+        'Password-protected PDF',
+        'Cannot add watermarks to password-protected PDFs.',
+      );
+      return;
+    }
+    Alert.alert('Could not update PDF', message);
+  }
+
+  return (
+    <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.title}>Watermark &amp; Numbers</Text>
+        <Text style={styles.description}>
+          Add a diagonal watermark or page numbers to every page of a PDF.
+          Your document stays on this device.
+        </Text>
+
+        <ActionButton
+          title={isPicking ? 'Choosing PDF…' : 'Choose PDF'}
+          onPress={() => void choosePdf()}
+          disabled={isPicking || isProcessing}
+          secondary
+        />
+
+        {file ? (
+          <View style={styles.fileCard}>
+            <MaterialCommunityIcons
+              name="file-pdf-box"
+              size={30}
+              color="#2457D6"
+            />
+            <Text numberOfLines={2} style={styles.fileName}>
+              {file.name}
+            </Text>
+          </View>
+        ) : null}
+
+        <Text style={styles.sectionTitle}>Choose an action</Text>
+        <View style={styles.modeSelector}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: mode === 'watermark' }}
+            onPress={() => {
+              setMode('watermark');
+              setSavedFile(null);
+            }}
+            style={[
+              styles.modeButton,
+              mode === 'watermark' && styles.selectedMode,
+            ]}
+          >
+            <Text
+              style={[
+                styles.modeText,
+                mode === 'watermark' && styles.selectedModeText,
+              ]}
+            >
+              Watermark
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: mode === 'numbers' }}
+            onPress={() => {
+              setMode('numbers');
+              setSavedFile(null);
+            }}
+            style={[
+              styles.modeButton,
+              mode === 'numbers' && styles.selectedMode,
+            ]}
+          >
+            <Text
+              style={[
+                styles.modeText,
+                mode === 'numbers' && styles.selectedModeText,
+              ]}
+            >
+              Page Numbers
+            </Text>
+          </Pressable>
+        </View>
+
+        {mode === 'watermark' ? (
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>Watermark text</Text>
+            <TextInput
+              accessibilityLabel="Watermark text"
+              value={watermarkText}
+              onChangeText={(text) => {
+                setWatermarkText(text);
+                setSavedFile(null);
+              }}
+              editable={!isProcessing}
+              placeholder="CONFIDENTIAL"
+              style={styles.input}
+            />
+          </View>
+        ) : (
+          <Text style={styles.helper}>
+            Adds 'Page X of Y' to the bottom of every page.
+          </Text>
+        )}
+
+        <ActionButton
+          title="Apply Changes"
+          onPress={() => void applyChanges()}
+          disabled={!file || isPicking || isProcessing}
+        />
+
+        {isProcessing ? (
+          <View style={styles.processing}>
+            <ActivityIndicator color="#2457D6" />
+            <Text style={styles.helper}>Processing PDF...</Text>
+          </View>
+        ) : null}
+
+        {savedFile ? (
+          <View style={styles.successCard}>
+            <Text accessibilityRole="alert" style={styles.success}>
+              Saved to My Files
+            </Text>
+            <Text numberOfLines={1} style={styles.savedName}>
+              {savedFile.name}
+            </Text>
+            <ActionButton
+              title="View My Files"
+              onPress={() => navigation.navigate('MainTabs', { screen: 'Files' })}
+            />
+          </View>
+        ) : null}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: '#F6F8FC' },
+  content: { padding: 20, paddingBottom: 36 },
+  title: { color: '#17233B', fontSize: 26, fontWeight: '800', marginBottom: 8 },
+  description: {
+    color: '#596579',
+    fontSize: 15,
+    lineHeight: 22,
+    marginBottom: 20,
+  },
+  fileCard: {
+    minHeight: 60,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    marginTop: 14,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+  },
+  fileName: { flex: 1, color: '#17233B', fontSize: 14, fontWeight: '600' },
+  sectionTitle: {
+    color: '#17233B',
+    fontSize: 16,
+    fontWeight: '700',
+    marginTop: 24,
+    marginBottom: 10,
+  },
+  modeSelector: {
+    flexDirection: 'row',
+    padding: 4,
+    marginBottom: 20,
+    backgroundColor: '#E8ECF4',
+    borderRadius: 12,
+  },
+  modeButton: {
+    flex: 1,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 9,
+  },
+  selectedMode: { backgroundColor: '#FFFFFF' },
+  modeText: { color: '#687385', fontSize: 14, fontWeight: '600' },
+  selectedModeText: { color: '#2457D6' },
+  inputGroup: { marginBottom: 20 },
+  label: { color: '#17233B', fontSize: 14, fontWeight: '600', marginBottom: 8 },
+  input: {
+    minHeight: 48,
+    paddingHorizontal: 14,
+    color: '#17233B',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#D8DEEA',
+    borderRadius: 10,
+  },
+  helper: { color: '#687385', fontSize: 14, lineHeight: 20, marginBottom: 20 },
+  processing: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 18,
+  },
+  successCard: {
+    gap: 12,
+    padding: 16,
+    marginTop: 22,
+    backgroundColor: '#E9F4ED',
+    borderRadius: 12,
+  },
+  success: { color: '#205C38', fontSize: 16, fontWeight: '700' },
+  savedName: { color: '#596579', fontSize: 13 },
+});

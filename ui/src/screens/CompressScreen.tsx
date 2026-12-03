@@ -397,7 +397,7 @@ export function CompressScreen({
           {savedFile ? (
             <Pressable
               accessibilityRole="button"
-              onPress={() => navigation.navigate('Tabs', { screen: 'Files' })}
+              onPress={() => navigation.navigate('MainTabs', { screen: 'Files' })}
               style={styles.filesLink}
             >
               <Text style={styles.filesLinkText}>View My Files</Text>

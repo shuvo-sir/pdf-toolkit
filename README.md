@@ -1,8 +1,9 @@
 # PDF Toolkit
 
-An offline-first Android PDF toolkit. Merge PDFs, split selected pages, and
-export PDF pages as PNG or JPG images. Find generated files in My Files.
-Documents are processed on-device and are never uploaded.
+An offline-first Android PDF toolkit. Merge PDFs, split selected pages, export
+PDF pages as PNG or JPG images, and add watermarks or page numbers. Find
+generated files in My Files. Documents are processed on-device and are never
+uploaded.
 
 ## Requirements
 
@@ -49,6 +50,13 @@ Actions tab:
 
 The `CI` workflow checks TypeScript and runs Jest tests on pushes and pull
 requests targeting `main`; it does not build APKs.
+
+## Add a watermark or page numbers
+
+Open **Watermark & Numbers** from Tools, choose a PDF, then select **Watermark**
+or **Page Numbers**. Watermarks are centered diagonally; page labels use the
+format `Page X of Y` at the bottom of each page. The modified PDF is saved to
+My Files. Password-protected PDFs are not supported.
 
 ## View a PDF
 

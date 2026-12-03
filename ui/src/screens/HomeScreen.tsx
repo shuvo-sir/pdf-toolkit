@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  FlatList,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -54,24 +55,24 @@ export function HomeScreen({
 
   const quickTools = [
     {
-      title: 'Image to PDF',
-      icon: 'file-image-outline' as const,
-      onPress: () => navigation.navigate('Scanner'),
-    },
-    {
       title: 'Merge PDFs',
       icon: 'file-document-multiple-outline' as const,
       onPress: () => navigation.navigate('Merge'),
     },
     {
-      title: 'PDF to Image',
-      icon: 'image-multiple-outline' as const,
-      onPress: () => navigation.navigate('PdfToImage'),
+      title: 'Compress PDF',
+      icon: 'arrow-collapse-all' as const,
+      onPress: () => navigation.navigate('Compress'),
     },
     {
-      title: 'Split PDF',
-      icon: 'content-cut' as const,
-      onPress: () => navigation.navigate('Split'),
+      title: 'Watermark',
+      icon: 'watermark' as const,
+      onPress: () => navigation.navigate('Watermark'),
+    },
+    {
+      title: 'My Files',
+      icon: 'folder-outline' as const,
+      onPress: () => navigation.navigate('Files'),
     },
   ];
 
@@ -107,7 +108,7 @@ export function HomeScreen({
         >
           <View style={styles.scanIcon}>
             <MaterialCommunityIcons
-              name="scanner"
+              name="camera-outline"
               size={30}
               color="#FFFFFF"
             />
@@ -126,7 +127,7 @@ export function HomeScreen({
         </Pressable>
 
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Recent PDFs</Text>
+          <Text style={styles.sectionTitle}>Recent Files</Text>
           <Pressable
             accessibilityRole="button"
             onPress={() => navigation.navigate('Files')}
@@ -141,14 +142,14 @@ export function HomeScreen({
             color="#2457D6"
           />
         ) : recentPdfs.length > 0 ? (
-          <ScrollView
+          <FlatList
             horizontal
             showsHorizontalScrollIndicator={false}
+            data={recentPdfs}
+            keyExtractor={(file) => file.uri}
             contentContainerStyle={styles.recentList}
-          >
-            {recentPdfs.map((file) => (
+            renderItem={({ item: file }) => (
               <Pressable
-                key={file.uri}
                 accessibilityRole="button"
                 accessibilityLabel={`Open ${file.name}`}
                 onPress={() =>
@@ -171,11 +172,11 @@ export function HomeScreen({
                   {file.name}
                 </Text>
                 <Text style={styles.recentDate}>
-                  {new Date(file.modifiedMs).toLocaleDateString()}
+                  {formatSize(file.sizeBytes)}
                 </Text>
               </Pressable>
-            ))}
-          </ScrollView>
+            )}
+          />
         ) : (
           <View style={styles.emptyRecent}>
             <MaterialCommunityIcons
@@ -183,7 +184,7 @@ export function HomeScreen({
               size={26}
               color="#8792A5"
             />
-            <Text style={styles.emptyRecentText}>Your saved PDFs will appear here.</Text>
+            <Text style={styles.emptyRecentText}>No recent files</Text>
           </View>
         )}
 
@@ -213,6 +214,11 @@ export function HomeScreen({
   );
 }
 
+function formatSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#F6F8FC' },
   content: { padding: 20, paddingBottom: 32 },
@@ -239,6 +245,11 @@ const styles = StyleSheet.create({
     padding: 18,
     backgroundColor: '#2457D6',
     borderRadius: 16,
+    shadowColor: '#173A91',
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.18,
+    shadowRadius: 10,
+    elevation: 5,
   },
   scanIcon: {
     width: 52,

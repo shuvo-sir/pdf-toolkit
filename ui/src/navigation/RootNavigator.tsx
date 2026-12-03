@@ -17,6 +17,7 @@ import { ScannerScreen } from '../screens/ScannerScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { SplitScreen } from '../screens/SplitScreen';
 import { ToolsScreen } from '../screens/ToolsScreen';
+import { WatermarkScreen } from '../screens/WatermarkScreen';
 
 export type RootTabParamList = {
   Home: undefined;
@@ -25,11 +26,12 @@ export type RootTabParamList = {
 };
 
 export type RootStackParamList = {
-  Tabs: NavigatorScreenParams<RootTabParamList> | undefined;
+  MainTabs: NavigatorScreenParams<RootTabParamList> | undefined;
   Settings: undefined;
   Merge: undefined;
   Compress: undefined;
   Split: undefined;
+  Watermark: undefined;
   PdfToImage: undefined;
   Scanner:
     | { scannerProjectId?: string; scannerProjectLoadId?: number }
@@ -44,14 +46,14 @@ export type RootStackScreenProps<RouteName extends keyof RootStackParamList> =
 export type RootTabScreenProps<RouteName extends keyof RootTabParamList> =
   CompositeScreenProps<
     BottomTabScreenProps<RootTabParamList, RouteName>,
-    RootStackScreenProps<'Tabs'>
+    RootStackScreenProps<'MainTabs'>
   >;
 
 const Tabs = createBottomTabNavigator<RootTabParamList>();
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 /** Provides persistent navigation between the app's three primary sections. */
-function TabsNavigator() {
+function MainTabs() {
   return (
     <Tabs.Navigator
       screenOptions={({ route }) => ({
@@ -106,7 +108,7 @@ export function RootNavigator() {
           contentStyle: { backgroundColor: '#F6F8FC' },
         }}
       >
-        <Stack.Screen name="Tabs" component={TabsNavigator} />
+        <Stack.Screen name="MainTabs" component={MainTabs} />
         <Stack.Screen
           name="Settings"
           component={SettingsScreen}
@@ -115,30 +117,43 @@ export function RootNavigator() {
         <Stack.Screen
           name="Merge"
           component={MergeScreen}
-          options={{ headerShown: true, title: 'PDF Toolkit' }}
+          options={{ headerShown: true, title: 'Merge PDFs' }}
         />
         <Stack.Screen
           name="Compress"
           component={CompressScreen}
-          options={{ headerShown: true, title: 'PDF Toolkit' }}
+          options={{ headerShown: true, title: 'Compress PDF' }}
         />
         <Stack.Screen
           name="Split"
           component={SplitScreen}
-          options={{ headerShown: true, title: 'PDF Toolkit' }}
+          options={{ headerShown: true, title: 'Split PDF' }}
+        />
+        <Stack.Screen
+          name="Watermark"
+          component={WatermarkScreen}
+          options={{ headerShown: true, title: 'Watermark & Numbers' }}
         />
         <Stack.Screen
           name="PdfToImage"
           component={PdfToImageScreen}
-          options={{ headerShown: true, title: 'PDF Toolkit' }}
+          options={{ headerShown: true, title: 'PDF to Image' }}
         />
         <Stack.Screen
           name="Scanner"
           component={ScannerScreen}
-          options={{ headerShown: true, title: 'PDF Toolkit' }}
+          options={{ headerShown: true, title: 'Document Scanner' }}
         />
-        <Stack.Screen name="PdfViewer" component={PdfViewerScreen} />
-        <Stack.Screen name="ImageViewer" component={ImageViewerScreen} />
+        <Stack.Screen
+          name="PdfViewer"
+          component={PdfViewerScreen}
+          options={{ headerShown: true, title: 'PDF Viewer' }}
+        />
+        <Stack.Screen
+          name="ImageViewer"
+          component={ImageViewerScreen}
+          options={{ headerShown: true, title: 'Image Viewer' }}
+        />
       </Stack.Navigator>
     </NavigationContainer>
   );

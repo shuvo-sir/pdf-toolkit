@@ -61,7 +61,7 @@ Anything else → **ask first**.
 | 5 | Home screen grid with Merge, Split, PDF → Image, and Image → PDF shortcuts; no recent-files section | ⬜ |
 | 6 | Compress PDF (re-rasterize at target DPI → rebuild with pdf-lib) | ⬜ |
 | 7 | Monetization — RevenueCat (Pro + Daily Pass), AdMob banner | ⬜ |
-| 8 | Tier-2 Pro tools — OCR (ML Kit), signature, watermark, page numbers | ⬜ |
+| 8 | Tier-2 Pro tools — OCR (ML Kit), signature, watermark, page numbers | 🟡 Watermark and page numbers implemented; OCR and signature pending |
 | 9 | Password protect/unlock (needs native module) | ⬜ deferred |
 | 10 | PDF → Word (.docx) — may need backend | ⬜ deferred |
 
@@ -291,12 +291,13 @@ pdf-toolkit/
 │       │   ├── documentPicker.ts
 │       │   ├── localFiles.ts
 │       │   ├── pdfMerge.ts
-│       │   ├── pdfStamp.ts             # planned
+│       │   ├── pdfStamp.ts
 │       │   ├── pdfViewer.ts
 │       │   └── storageCleanup.ts
 │       └── __tests__/
 │           ├── binaryEncoding.test.ts
-│           └── pdfMerge.test.ts
+│           ├── pdfMerge.test.ts
+│           └── pdfStamp.test.ts
 └── packages/
     └── shared/
         ├── package.json

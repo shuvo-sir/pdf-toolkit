@@ -25,7 +25,7 @@ export function ScannerScreen({
       edges={['left', 'right', 'bottom']}
     >
       <ImageToPdfPanel
-        onViewFiles={() => navigation.navigate('Tabs', { screen: 'Files' })}
+        onViewFiles={() => navigation.navigate('MainTabs', { screen: 'Files' })}
         onBusyChange={handleBusyChange}
         projectId={route.params?.scannerProjectId}
         projectLoadId={route.params?.scannerProjectLoadId}
