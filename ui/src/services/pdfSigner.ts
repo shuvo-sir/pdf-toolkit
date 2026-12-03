@@ -6,6 +6,52 @@ export interface PdfPageSize {
   height: number;
 }
 
+type PagePreviewRenderer = (pageIndex: number) => Promise<string>;
+
+let activePagePreviewRenderer:
+  | { uri: string; render: PagePreviewRenderer }
+  | undefined;
+
+/** Connects the mounted PDF.js WebView to page-preview requests. */
+export function registerPdfPagePreviewRenderer(
+  uri: string,
+  render: PagePreviewRenderer,
+): () => void {
+  const registration = { uri, render };
+  activePagePreviewRenderer = registration;
+
+  return () => {
+    if (activePagePreviewRenderer === registration) {
+      activePagePreviewRenderer = undefined;
+    }
+  };
+}
+
+/**
+ * Renders one PDF page through the currently mounted PDF.js WebView.
+ *
+ * @param uri URI of the PDF loaded by the WebView.
+ * @param pageIndex Zero-based page index.
+ * @returns A JPEG data URL suitable for a React Native Image source.
+ * @throws If the renderer is unavailable or the page cannot be rendered.
+ */
+export async function renderPdfPageToBase64(
+  uri: string,
+  pageIndex: number,
+): Promise<string> {
+  if (!Number.isSafeInteger(pageIndex) || pageIndex < 0) {
+    throw new Error('Choose a valid PDF page.');
+  }
+  const renderer = activePagePreviewRenderer;
+  if (!renderer || renderer.uri !== uri) {
+    throw new Error('The PDF renderer is unavailable for this document.');
+  }
+
+  const base64 = await renderer.render(pageIndex);
+  if (!base64) throw new Error('The PDF page preview is empty.');
+  return `data:image/jpeg;base64,${base64}`;
+}
+
 /**
  * Returns the dimensions of each page in a local PDF.
  *

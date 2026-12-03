@@ -141,15 +141,19 @@ export async function buildPdfThumbnailHtml(
         }
         send({ type: 'preview-ready' });
       };
-      window.renderPdfPage = async (pageNumber, format) => {
+      window.renderPdfPage = async (pageNumber, format, maxImageDimension) => {
         let canvas;
         let page;
         try {
           page = await pdf.getPage(pageNumber);
           const baseViewport = page.getViewport({ scale: 1 });
+          const maxDimension =
+            Number.isFinite(maxImageDimension) && maxImageDimension > 0
+              ? Math.min(2500, maxImageDimension)
+              : 2500;
           const scale = Math.min(
             2,
-            2500 / Math.max(baseViewport.width, baseViewport.height),
+            maxDimension / Math.max(baseViewport.width, baseViewport.height),
             Math.sqrt(5000000 / (baseViewport.width * baseViewport.height))
           );
           const viewport = page.getViewport({ scale });

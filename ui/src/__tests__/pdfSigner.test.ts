@@ -3,6 +3,8 @@ import { PDFDocument } from 'pdf-lib';
 import {
   addSignatureToPdf,
   getPdfPageSizes,
+  registerPdfPagePreviewRenderer,
+  renderPdfPageToBase64,
 } from '../services/pdfSigner';
 
 const mockFileBytes = new Map<string, Uint8Array>();
@@ -66,5 +68,25 @@ describe('pdfSigner', () => {
     await expect(
       addSignatureToPdf(fileUri, signature, 2, 0, 0, 80, 40),
     ).rejects.toThrow('Choose a valid PDF page.');
+  });
+
+  it('renders the requested zero-based page as a JPEG data URL', async () => {
+    const renderedPages: number[] = [];
+    const unregister = registerPdfPagePreviewRenderer(
+      fileUri,
+      async (pageIndex) => {
+        renderedPages.push(pageIndex);
+        return 'jpeg-base64';
+      },
+    );
+
+    try {
+      await expect(renderPdfPageToBase64(fileUri, 1)).resolves.toBe(
+        'data:image/jpeg;base64,jpeg-base64',
+      );
+      expect(renderedPages).toEqual([1]);
+    } finally {
+      unregister();
+    }
   });
 });

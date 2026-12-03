@@ -83,6 +83,14 @@ export async function saveMergedBytes(bytes: Uint8Array): Promise<SavedFile> {
   return savePdfBytes(bytes, 'merged');
 }
 
+/** Saves a signed PDF using the requested base name. */
+export async function saveSignedBytes(
+  bytes: Uint8Array,
+  requestedName: string,
+): Promise<SavedFile> {
+  return savePdfBytes(bytes, 'merged', normalizePdfName(requestedName));
+}
+
 /** Saves split PDF bytes to Documents/PDFToolkit on Android or private storage on iOS. */
 export async function saveSplitBytes(bytes: Uint8Array): Promise<SavedFile> {
   return savePdfBytes(bytes, 'split');

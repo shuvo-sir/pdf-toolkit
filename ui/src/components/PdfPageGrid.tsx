@@ -5,7 +5,12 @@ import {
   useMemo,
   useRef,
 } from 'react';
-import { StyleSheet, View } from 'react-native';
+import {
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
 interface PdfPageGridProps {
@@ -19,12 +24,17 @@ interface PdfPageGridProps {
   onPreviewProgress: (done: number, total: number) => void;
   onReady: () => void;
   onError: (message: string) => void;
+  containerStyle?: StyleProp<ViewStyle>;
 }
 
 export type ImageFormat = 'png' | 'jpg';
 
 export interface PdfPageGridHandle {
-  renderPage(page: number, format: ImageFormat): Promise<string>;
+  renderPage(
+    page: number,
+    format: ImageFormat,
+    maxDimension?: number,
+  ): Promise<string>;
 }
 
 interface PendingRender {
@@ -48,6 +58,7 @@ export const PdfPageGrid = forwardRef<PdfPageGridHandle, PdfPageGridProps>(
       onPreviewProgress,
       onReady,
       onError,
+      containerStyle,
     },
     ref,
   ) {
@@ -107,9 +118,15 @@ export const PdfPageGrid = forwardRef<PdfPageGridHandle, PdfPageGridProps>(
     useImperativeHandle(
       ref,
       () => ({
-        renderPage(page, format) {
+        renderPage(page, format, maxDimension) {
           if (!ready.current || !webView.current) {
             return Promise.reject(new Error('The PDF renderer is not ready.'));
+          }
+          if (
+            maxDimension !== undefined &&
+            (!Number.isFinite(maxDimension) || maxDimension <= 0)
+          ) {
+            return Promise.reject(new Error('The render size is invalid.'));
           }
           if (pendingRender.current) {
             return Promise.reject(
@@ -125,7 +142,7 @@ export const PdfPageGrid = forwardRef<PdfPageGridHandle, PdfPageGridProps>(
             pendingRender.current = { page, resolve, reject, timeout };
             try {
               webView.current?.injectJavaScript(
-                `window.renderPdfPage(${page},${JSON.stringify(format)}); true;`,
+                `window.renderPdfPage(${page},${JSON.stringify(format)},${maxDimension ?? 'null'}); true;`,
               );
             } catch (reason) {
               clearTimeout(timeout);
@@ -253,7 +270,10 @@ export const PdfPageGrid = forwardRef<PdfPageGridHandle, PdfPageGridProps>(
     }
 
     return (
-      <View style={styles.container}>
+      <View
+        pointerEvents={containerStyle ? 'none' : 'auto'}
+        style={[styles.container, containerStyle]}
+      >
         <WebView
           ref={(instance) => {
             if (

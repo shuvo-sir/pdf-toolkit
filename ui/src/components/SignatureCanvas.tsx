@@ -1,48 +1,54 @@
+import { forwardRef } from 'react';
 import SignaturePad from 'react-native-signature-canvas';
+import type { SignatureViewRef } from 'react-native-signature-canvas';
 import { StyleSheet, View } from 'react-native';
 
 interface SignatureCanvasProps {
-  onSave: (signatureBase64: string) => void;
-  onSignatureChange: () => void;
+  onSignatureSaved: (signatureBase64: string | null) => void;
 }
 
-/** Provides a PNG signature pad with clear and save controls. */
-export function SignatureCanvas({
-  onSave,
-  onSignatureChange,
-}: SignatureCanvasProps) {
+/** Provides a PNG signature pad controlled by the parent screen. */
+export const SignatureCanvas = forwardRef<
+  SignatureViewRef,
+  SignatureCanvasProps
+>(function SignatureCanvas({ onSignatureSaved }, ref) {
   return (
     <View style={styles.container}>
       <SignaturePad
-        autoClear
+        ref={ref}
+        autoClear={false}
         backgroundColor="#FFFFFF"
-        clearText="Clear"
-        confirmText="Save Signature"
-        descriptionText="Draw your signature below"
+        webStyle="
+          .m-signature-pad--footer { display: none !important; }
+          .m-signature-pad { width: 100%; height: 100%; background-color: transparent; }
+          .m-signature-pad--body { width: 100%; height: 100%; background-color: transparent; }
+        "
         imageType="image/png"
-        onBegin={onSignatureChange}
-        onClear={onSignatureChange}
+        onBegin={() => onSignatureSaved(null)}
+        onClear={() => onSignatureSaved(null)}
+        onEmpty={() => onSignatureSaved(null)}
         onError={(error) => console.warn('Signature canvas failed', error)}
         onOK={(signature) => {
           const dataUrl = signature.startsWith('data:image/png;base64,')
             ? signature
             : `data:image/png;base64,${signature}`;
-          onSave(dataUrl);
+          onSignatureSaved(dataUrl);
         }}
         style={styles.canvas}
       />
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {
+    flex: 1,
     overflow: 'hidden',
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
   },
   canvas: {
     width: '100%',
-    aspectRatio: 2,
+    height: '100%',
   },
 });

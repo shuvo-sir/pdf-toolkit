@@ -139,7 +139,7 @@ export function RootNavigator() {
         <Stack.Screen
           name="Signature"
           component={SignatureScreen}
-          options={{ headerShown: true, title: 'Sign PDF' }}
+          options={{ headerShown: false }}
         />
         <Stack.Screen
           name="PdfToImage"
