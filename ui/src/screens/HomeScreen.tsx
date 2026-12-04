@@ -213,6 +213,16 @@ export function HomeScreen({
             </Pressable>
           ))}
         </View>
+        <Text
+          style={{
+            textAlign: 'center',
+            color: '#8792A5',
+            fontSize: 12,
+            marginTop: 20,
+          }}
+        >
+          A product by Shuvix
+        </Text>
       </ScrollView>
       <AdBanner />
     </SafeAreaView>
