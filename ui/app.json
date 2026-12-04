@@ -25,7 +25,7 @@
       ],
       "adaptiveIcon": {
         "backgroundColor": "#2457D6",
-        "foregroundImage": "./assets/icon.svg"
+        "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false
     },
