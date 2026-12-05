@@ -5,7 +5,6 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import MaterialCommunityIcons from '@expo/vector-icons/build/MaterialCommunityIcons';
 
 export interface SignatureOverlayBounds {
   x: number;
@@ -24,8 +23,6 @@ interface DraggableSignatureProps {
   onDragEnd: () => void;
 }
 
-const RESIZE_HANDLE_SIZE = 18;
-const RESIZE_HANDLE_HIT_SLOP = 20;
 const DEFAULT_SIGNATURE_WIDTH = 150;
 const MIN_WIDTH = 30;
 const MIN_HEIGHT = 15;
@@ -55,9 +52,9 @@ export function DraggableSignature({
   }));
   const boundsRef = useRef(bounds);
   const dragOrigin = useRef(bounds);
-  const resizeOrigin = useRef({
+  const pinchOrigin = useRef({
+    distance: 0,
     width: bounds.width,
-    height: bounds.height,
   });
   const gestureMode = useRef<'drag' | 'resize'>('drag');
   const isDragging = useRef(false);
@@ -66,9 +63,8 @@ export function DraggableSignature({
     (next: SignatureOverlayBounds) => {
       boundsRef.current = next;
       setBounds(next);
-      onBoundsChange(next);
     },
-    [onBoundsChange],
+    [],
   );
 
   const beginDrag = useCallback(() => {
@@ -80,8 +76,9 @@ export function DraggableSignature({
   const endDrag = useCallback(() => {
     if (!isDragging.current) return;
     isDragging.current = false;
+    onBoundsChange(boundsRef.current);
     onDragEnd();
-  }, [onDragEnd]);
+  }, [onBoundsChange, onDragEnd]);
 
   useEffect(() => {
     onBoundsChange(boundsRef.current);
@@ -93,54 +90,69 @@ export function DraggableSignature({
     () =>
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
-        onStartShouldSetPanResponderCapture: (event) => {
-          const { locationX, locationY } = event.nativeEvent;
-          const current = boundsRef.current;
-          gestureMode.current =
-            locationX >=
-              current.width - RESIZE_HANDLE_SIZE - RESIZE_HANDLE_HIT_SLOP &&
-            locationY >=
-              current.height - RESIZE_HANDLE_SIZE - RESIZE_HANDLE_HIT_SLOP
-              ? 'resize'
-              : 'drag';
-          return true;
-        },
         onMoveShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponderCapture: () => true,
         onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: () => {
           beginDrag();
+          gestureMode.current = 'drag';
           dragOrigin.current = boundsRef.current;
-          resizeOrigin.current = {
+        },
+        onPanResponderStart: (event) => {
+          const touches = event.nativeEvent.touches;
+          if (touches.length < 2) return;
+
+          gestureMode.current = 'resize';
+          dragOrigin.current = boundsRef.current;
+          pinchOrigin.current = {
+            distance: getTouchDistance(touches[0], touches[1]),
             width: boundsRef.current.width,
-            height: boundsRef.current.height,
           };
         },
-        onPanResponderMove: (_, gesture) => {
-          const origin = dragOrigin.current;
-          if (gestureMode.current === 'resize') {
-            const initialWidth = resizeOrigin.current.width;
-            const initialHeight = resizeOrigin.current.height;
+        onPanResponderMove: (event, gesture) => {
+          const touches = event.nativeEvent.touches;
+          if (touches.length >= 2) {
+            if (gestureMode.current !== 'resize') {
+              gestureMode.current = 'resize';
+              dragOrigin.current = boundsRef.current;
+              pinchOrigin.current = {
+                distance: getTouchDistance(touches[0], touches[1]),
+                width: boundsRef.current.width,
+              };
+              return;
+            }
+
+            const origin = dragOrigin.current;
+            const startDistance = pinchOrigin.current.distance;
+            if (startDistance <= 0) return;
+
+            const aspectRatio = origin.width / origin.height;
             const availableWidth = Math.max(0, containerWidth - origin.x);
             const availableHeight = Math.max(0, containerHeight - origin.y);
             const maximumWidth = Math.min(
               availableWidth,
+              availableHeight * aspectRatio,
               containerWidth * MAX_SIGNATURE_WIDTH_RATIO,
             );
-            const width = Math.min(
-              Math.max(MIN_WIDTH, initialWidth + gesture.dx),
+            const minimumWidth = Math.min(
+              Math.max(MIN_WIDTH, MIN_HEIGHT * aspectRatio),
               maximumWidth,
             );
-            const height = Math.min(
-              Math.max(MIN_HEIGHT, initialHeight + gesture.dy),
-              availableHeight,
+            const width = clamp(
+              pinchOrigin.current.width *
+                (getTouchDistance(touches[0], touches[1]) / startDistance),
+              minimumWidth,
+              maximumWidth,
             );
             updateBounds({
               ...origin,
               width,
-              height,
+              height: width / aspectRatio,
             });
-          } else {
+            return;
+          }
+
+          if (gestureMode.current === 'drag') {
+            const origin = dragOrigin.current;
             updateBounds({
               ...origin,
               x: clamp(origin.x + gesture.dx, 0, containerWidth - origin.width),
@@ -158,7 +170,7 @@ export function DraggableSignature({
     <View
       {...responder.panHandlers}
       accessibilityRole="adjustable"
-      accessibilityLabel="Signature position and size"
+      accessibilityLabel="Move signature with one finger; resize with two fingers"
       style={[
         styles.signatureBox,
         {
@@ -179,30 +191,19 @@ export function DraggableSignature({
         resizeMode="contain"
         style={styles.signature}
       />
-      <View
-        accessible
-        accessibilityRole="adjustable"
-        accessibilityLabel="Resize signature"
-        hitSlop={{
-          top: RESIZE_HANDLE_HIT_SLOP,
-          bottom: RESIZE_HANDLE_HIT_SLOP,
-          left: RESIZE_HANDLE_HIT_SLOP,
-          right: RESIZE_HANDLE_HIT_SLOP,
-        }}
-        style={styles.resizeHandle}
-      >
-        <MaterialCommunityIcons
-          name="arrow-bottom-right"
-          size={18}
-          color="#FFFFFF"
-        />
-      </View>
     </View>
   );
 }
 
 function clamp(value: number, minimum: number, maximum: number): number {
   return Math.max(minimum, Math.min(maximum, value));
+}
+
+function getTouchDistance(
+  first: { pageX: number; pageY: number },
+  second: { pageX: number; pageY: number },
+): number {
+  return Math.hypot(second.pageX - first.pageX, second.pageY - first.pageY);
 }
 
 const styles = StyleSheet.create({
@@ -216,15 +217,4 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(36, 87, 214, 0.1)',
   },
   signature: { width: '100%', height: '100%' },
-  resizeHandle: {
-    position: 'absolute',
-    right: -9,
-    bottom: -9,
-    width: RESIZE_HANDLE_SIZE,
-    height: RESIZE_HANDLE_SIZE,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#2457D6',
-    borderRadius: RESIZE_HANDLE_SIZE / 2,
-  },
 });

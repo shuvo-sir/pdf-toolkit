@@ -436,6 +436,9 @@ export function SignatureScreen({
                 </Pressable>
               ))}
             </ScrollView>
+            <Text style={styles.gestureHint}>
+              Drag with one finger to move; pinch with two fingers to resize.
+            </Text>
           </View>
 
           <View
@@ -730,6 +733,11 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 10,
     backgroundColor: '#F6F8FC',
+  },
+  gestureHint: {
+    color: '#687385',
+    fontSize: 12,
+    marginTop: 8,
   },
   previewPane: {
     flex: 1,
