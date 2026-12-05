@@ -6,7 +6,6 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "splash": {
-      "image": "./assets/splash.png",
       "resizeMode": "contain",
       "backgroundColor": "#1E3A8A"
     },
@@ -17,7 +16,7 @@
       }
     },
     "android": {
-      "package": "com.shuvix.pdftoolkit_1",
+      "package": "com.shuvix.pdftoolkit",
       "icon": "./assets/icon.png",
       "blockedPermissions": [
         "android.permission.MANAGE_EXTERNAL_STORAGE",
