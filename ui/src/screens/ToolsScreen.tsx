@@ -17,6 +17,7 @@ type ToolRoute =
   | 'Compress'
   | 'Watermark'
   | 'Signature'
+  | 'ImageToPdf'
   | 'PdfToImage'
   | 'Files';
 
@@ -107,7 +108,7 @@ export function ToolsScreen({
       id: 'image-to-pdf',
       title: 'Image to PDF',
       icon: 'image-multiple-outline',
-      route: 'Scanner',
+      route: 'ImageToPdf',
     },
   ];
 

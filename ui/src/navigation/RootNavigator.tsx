@@ -10,6 +10,7 @@ import { FilesScreen } from '../screens/FilesScreen';
 import { CompressScreen } from '../screens/CompressScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { ImageViewerScreen } from '../screens/ImageViewerScreen';
+import { ImageToPdfScreen } from '../screens/ImageToPdfScreen';
 import { MergeScreen } from '../screens/MergeScreen';
 import { PdfToImageScreen } from '../screens/PdfToImageScreen';
 import { PdfViewerScreen } from '../screens/PdfViewerScreen';
@@ -34,6 +35,7 @@ export type RootStackParamList = {
   Split: undefined;
   Watermark: undefined;
   Signature: undefined;
+  ImageToPdf: undefined;
   PdfToImage: undefined;
   Scanner:
     | { scannerProjectId?: string; scannerProjectLoadId?: number }
@@ -119,22 +121,22 @@ export function RootNavigator() {
         <Stack.Screen
           name="Merge"
           component={MergeScreen}
-          options={{ headerShown: true, title: 'Merge PDFs' }}
+          options={{ headerShown: false }}
         />
         <Stack.Screen
           name="Compress"
           component={CompressScreen}
-          options={{ headerShown: true, title: 'Compress PDF' }}
+          options={{ headerShown: false }}
         />
         <Stack.Screen
           name="Split"
           component={SplitScreen}
-          options={{ headerShown: true, title: 'Split PDF' }}
+          options={{ headerShown: false }}
         />
         <Stack.Screen
           name="Watermark"
           component={WatermarkScreen}
-          options={{ headerShown: true, title: 'Watermark & Numbers' }}
+          options={{ headerShown: false }}
         />
         <Stack.Screen
           name="Signature"
@@ -142,14 +144,19 @@ export function RootNavigator() {
           options={{ headerShown: false }}
         />
         <Stack.Screen
+          name="ImageToPdf"
+          component={ImageToPdfScreen}
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen
           name="PdfToImage"
           component={PdfToImageScreen}
-          options={{ headerShown: true, title: 'PDF to Image' }}
+          options={{ headerShown: false }}
         />
         <Stack.Screen
           name="Scanner"
           component={ScannerScreen}
-          options={{ headerShown: true, title: 'Document Scanner' }}
+          options={{ headerShown: false }}
         />
         <Stack.Screen
           name="PdfViewer"

@@ -281,28 +281,10 @@ export function SignatureScreen({
   return (
     <SafeAreaView
       style={styles.safeArea}
-      edges={['top', 'left', 'right', 'bottom']}
+      edges={['left', 'right', 'bottom']}
     >
       <View style={styles.screen}>
-        <View style={styles.screenHeader}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            onPress={() => navigation.goBack()}
-            style={({ pressed }) => [
-              styles.screenBackButton,
-              pressed && styles.pressed,
-            ]}
-          >
-            <MaterialCommunityIcons
-              name="arrow-left"
-              size={22}
-              color="#2457D6"
-            />
-          </Pressable>
-          <Text style={styles.screenHeaderTitle}>Sign PDF</Text>
-          <View style={styles.headerSpacer} />
-        </View>
+        <Text style={styles.title}>Signature PDF</Text>
 
         {step === 'select' ? (
           <View style={styles.selectScreen}>
@@ -394,14 +376,9 @@ export function SignatureScreen({
                 pressed && styles.pressed,
               ]}
             >
-              <MaterialCommunityIcons
-                name="arrow-left"
-                size={21}
-                color="#17233B"
-              />
               <Text style={styles.backButtonText}>Back</Text>
             </Pressable>
-            <Text style={styles.placeTitle}>Place your signature</Text>
+            <View style={styles.placeHeaderSpacer} />
           </View>
 
           <View style={styles.pageSelectorPane}>
@@ -617,31 +594,16 @@ function getPageFrame(
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#1F2937' },
+  safeArea: { flex: 1, backgroundColor: '#F6F8FC' },
   screen: { flex: 1, minHeight: 0 },
-  screenHeader: {
-    minHeight: 58,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#D5DBE6',
-  },
-  screenBackButton: {
-    width: 42,
-    height: 42,
-    alignItems: 'flex-start',
-    justifyContent: 'center',
-  },
-  screenHeaderTitle: {
-    flex: 1,
+  title: {
     color: '#17233B',
-    fontSize: 18,
+    fontSize: 28,
     fontWeight: '800',
-    textAlign: 'center',
+    marginHorizontal: 20,
+    marginTop: 16,
+    marginBottom: 8,
   },
-  headerSpacer: { width: 42 },
   selectScreen: { flex: 1, minHeight: 0, backgroundColor: '#F6F8FC' },
   selectHeader: { padding: 16, backgroundColor: '#F6F8FC' },
   instructions: {
@@ -710,24 +672,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F6F8FC',
   },
   backButton: {
-    minHeight: 42,
-    flexDirection: 'row',
+    minHeight: 40,
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 6,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    borderColor: '#2457D6',
+    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
   },
   backButtonText: { color: '#2457D6', fontSize: 14, fontWeight: '700' },
-  placeTitle: {
-    flex: 1,
-    color: '#17233B',
-    fontSize: 16,
-    fontWeight: '800',
-    textAlign: 'center',
-    marginRight: 58,
-  },
+  placeHeaderSpacer: { flex: 1 },
   pageSelectorPane: {
     paddingHorizontal: 16,
     paddingTop: 10,

@@ -23,18 +23,24 @@ import { MAX_DOCUMENT_PAGES } from '../services/scannerPageStorage';
 import type { ScannerPageSize } from '../services/scannerProjects';
 
 interface ImageToPdfPanelProps {
+  mode: 'scanner' | 'imageToPdf';
   onViewFiles: () => void;
+  onTitleChange: (title: string) => void;
+  onInitialScanCancelled?: () => void;
   onBusyChange: (isBusy: boolean) => void;
   projectId?: string;
   projectLoadId?: number;
-  onClearProject: () => void;
+  onClearProject?: () => void;
 }
 
 const A4_RATIO = 595.28 / 841.89;
 
-/** Scans, reviews, and saves editable document-scanner projects. */
+/** Reviews scanned or gallery-selected images and saves them as a PDF. */
 export function ImageToPdfPanel({
+  mode,
   onViewFiles,
+  onTitleChange,
+  onInitialScanCancelled,
   onBusyChange,
   projectId,
   projectLoadId,
@@ -46,6 +52,7 @@ export function ImageToPdfPanel({
   const [isReviewing, setIsReviewing] = useState(Boolean(projectId));
   const [isNameDialogVisible, setIsNameDialogVisible] = useState(false);
   const [documentName, setDocumentName] = useState('');
+  const hasHandledInitialScannerLaunch = useRef(false);
 
   useEffect(() => {
     onBusyChange(
@@ -94,16 +101,42 @@ export function ImageToPdfPanel({
             setIsCompactOrder(false);
             setIsReordering(false);
             setIsReviewing(false);
-            onClearProject();
+            onClearProject?.();
           },
         },
       ],
     );
   };
   const addMorePages = async () => {
-    const addedPages = await imagePdf.scanDocuments();
+    const addedPages =
+      mode === 'scanner'
+        ? (await imagePdf.scanDocuments()) === 'scanned'
+        : await imagePdf.addImagesFromGallery();
     if (addedPages) setIsReviewing(true);
   };
+  const title = isReviewing
+    ? 'Review and arrange'
+    : mode === 'scanner'
+      ? 'Document Scanner'
+      : 'Image to PDF';
+
+  useEffect(() => {
+    onTitleChange(title);
+  }, [onTitleChange, title]);
+
+  useEffect(() => {
+    if (mode !== 'scanner' || hasHandledInitialScannerLaunch.current) return;
+    hasHandledInitialScannerLaunch.current = true;
+    if (projectId) return;
+    void imagePdf.scanDocuments().then((result) => {
+      if (result === 'scanned') {
+        setIsReviewing(true);
+      } else if (result === 'cancelled') {
+        onInitialScanCancelled?.();
+      }
+    });
+  }, [imagePdf.scanDocuments, mode, onInitialScanCancelled, projectId]);
+
   const showLockedFilterMessage = () => {
     Alert.alert(
       'Filters are locked',
@@ -118,11 +151,13 @@ export function ImageToPdfPanel({
         contentContainerStyle={styles.content}
         scrollEnabled={!isReordering}
       >
-        <Text style={styles.title}>Document Scanner</Text>
+        <Text style={styles.title}>{title}</Text>
         <Text style={styles.description}>
           {isReviewing
             ? 'Review and arrange your pages. Pinch to zoom, drag to position, and choose a page size for the whole PDF.'
-            : 'Scan document pages with your camera. Your pages will open in review when scanning is complete.'}
+            : mode === 'scanner'
+              ? 'Scan document pages with your camera. Your pages will open in review when scanning is complete.'
+              : 'Choose images from your gallery to create a PDF. Selected images will open here to review and arrange.'}
         </Text>
 
         {imagePdf.notice ? (
@@ -257,12 +292,16 @@ export function ImageToPdfPanel({
               </View>
               <View style={styles.savedAction}>
                 <ActionButton
-                  title="Scan Document Again"
+                  title={
+                    mode === 'scanner'
+                      ? 'Scan Document Again'
+                      : 'Choose Images Again'
+                  }
                   onPress={() => {
                     imagePdf.reset();
                     setIsCompactOrder(false);
                     setIsReviewing(false);
-                    onClearProject();
+                    onClearProject?.();
                   }}
                   secondary
                 />
@@ -342,7 +381,11 @@ export function ImageToPdfPanel({
               ]}
             >
               <Text numberOfLines={1} style={styles.footerSecondaryLabel}>
-                {imagePdf.isScanning ? 'Scanning…' : 'Add File'}
+                {imagePdf.isScanning
+                  ? 'Scanning…'
+                  : imagePdf.isPicking
+                    ? 'Opening…'
+                    : 'Add File'}
               </Text>
             </Pressable>
             <Pressable

@@ -18,6 +18,17 @@ export function ScannerScreen({
     },
     [navigation],
   );
+  const handleTitleChange = useCallback(
+    (title: string) => navigation.setOptions({ title }),
+    [navigation],
+  );
+  const handleInitialScanCancelled = useCallback(() => {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    } else {
+      navigation.navigate('MainTabs');
+    }
+  }, [navigation]);
 
   return (
     <SafeAreaView
@@ -25,7 +36,10 @@ export function ScannerScreen({
       edges={['left', 'right', 'bottom']}
     >
       <ImageToPdfPanel
+        mode="scanner"
         onViewFiles={() => navigation.navigate('MainTabs', { screen: 'Files' })}
+        onTitleChange={handleTitleChange}
+        onInitialScanCancelled={handleInitialScanCancelled}
         onBusyChange={handleBusyChange}
         projectId={route.params?.scannerProjectId}
         projectLoadId={route.params?.scannerProjectLoadId}

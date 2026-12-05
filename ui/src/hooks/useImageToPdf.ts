@@ -87,8 +87,10 @@ export function useImageToPdf(
     }
   }
 
-  async function scanDocuments(): Promise<boolean> {
-    if (isPicking || isScanning || isExporting || isLoadingProject) return false;
+  async function scanDocuments(): Promise<'scanned' | 'cancelled' | 'failed'> {
+    if (isPicking || isScanning || isExporting || isLoadingProject) {
+      return 'failed';
+    }
     setIsScanning(true);
     setError(null);
     setNotice(null);
@@ -98,15 +100,16 @@ export function useImageToPdf(
       if (scanned.length > 0) {
         setImages((current) => [...current, ...scanned]);
       }
-      return true;
+      return 'scanned';
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : '';
       if (/cancel/i.test(message)) {
         setNotice('Document scanning was cancelled. No changes were made.');
+        return 'cancelled';
       } else {
         setError(toUserMessage(reason, 'Could not scan documents. Please try again.'));
+        return 'failed';
       }
-      return false;
     } finally {
       setIsScanning(false);
     }
