@@ -39,31 +39,41 @@ export function SplitPdfPanel({ onViewFiles }: SplitPdfPanelProps) {
         secondary
       />
 
+      <View style={styles.listHeader}>
+        <Text style={styles.listTitle}>Selected files</Text>
+        <Text style={styles.fileCount}>{split.file ? 1 : 0}</Text>
+      </View>
       {split.file ? (
-        <View style={styles.fileCard}>
-          <MaterialCommunityIcons name="file-pdf-box" size={30} color="#DC2626" />
-          <View style={styles.fileDetails}>
-            <Text numberOfLines={1} style={styles.fileName}>{split.file.name}</Text>
-            <Text style={styles.fileMeta}>
-              {split.pageCount > 0 ? `${split.pageCount} pages` : 'Reading PDF…'}
-              {' · '}{formatSize(split.file.sizeBytes)}
-            </Text>
+        <View style={styles.list}>
+          <View style={styles.fileCard}>
+            <MaterialCommunityIcons name="file-pdf-box" size={30} color="#DC2626" />
+            <View style={styles.fileDetails}>
+              <Text numberOfLines={1} style={styles.fileName}>{split.file.name}</Text>
+              <Text style={styles.fileMeta}>
+                {split.pageCount > 0 ? `${split.pageCount} pages` : 'Reading PDF…'}
+                {' · '}{formatSize(split.file.sizeBytes)}
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Remove selected PDF"
+              accessibilityState={{ disabled: split.isPicking || split.isExporting }}
+              disabled={split.isPicking || split.isExporting}
+              onPress={split.reset}
+              style={[
+                styles.removeButton,
+                (split.isPicking || split.isExporting) && styles.disabled,
+              ]}
+            >
+              <MaterialCommunityIcons name="close" size={22} color="#596579" />
+            </Pressable>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Remove selected PDF"
-            accessibilityState={{ disabled: split.isPicking || split.isExporting }}
-            disabled={split.isPicking || split.isExporting}
-            onPress={split.reset}
-            style={[
-              styles.removeButton,
-              (split.isPicking || split.isExporting) && styles.disabled,
-            ]}
-          >
-            <MaterialCommunityIcons name="close" size={22} color="#596579" />
-          </Pressable>
         </View>
-      ) : null}
+      ) : (
+        <View style={styles.empty}>
+          <Text style={styles.emptyText}>No PDF selected yet.</Text>
+        </View>
+      )}
       {split.isLoading && split.pageCount === 0 ? (
         <View style={styles.progress}>
           <ActivityIndicator color="#2457D6" />
@@ -262,13 +272,34 @@ const styles = StyleSheet.create({
   content: { padding: 20, paddingBottom: 36 },
   title: { color: '#17233B', fontSize: 28, fontWeight: '800', marginBottom: 8 },
   description: { color: '#596579', fontSize: 15, lineHeight: 22, marginBottom: 16 },
+  listHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 24,
+    marginBottom: 10,
+  },
+  listTitle: { color: '#17233B', fontSize: 17, fontWeight: '700' },
+  fileCount: { color: '#687385', fontSize: 14 },
+  list: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  empty: {
+    minHeight: 84,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+  },
+  emptyText: { color: '#687385', fontSize: 14 },
   fileCard: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
     padding: 12,
-    marginTop: 16,
   },
   fileDetails: { flex: 1, marginLeft: 10 },
   fileName: { color: '#17233B', fontSize: 14, fontWeight: '700' },

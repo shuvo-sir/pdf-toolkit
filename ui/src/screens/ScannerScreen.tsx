@@ -33,7 +33,7 @@ export function ScannerScreen({
   return (
     <SafeAreaView
       style={styles.screen}
-      edges={['left', 'right', 'bottom']}
+      edges={['left', 'right', 'top', 'bottom']}
     >
       <ImageToPdfPanel
         mode="scanner"

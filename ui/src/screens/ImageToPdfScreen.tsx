@@ -23,7 +23,10 @@ export function ImageToPdfScreen({
   );
 
   return (
-    <SafeAreaView style={styles.screen} edges={['left', 'right', 'bottom']}>
+    <SafeAreaView
+      style={styles.screen}
+      edges={['left', 'right', 'top', 'bottom']}
+    >
       <ImageToPdfPanel
         mode="imageToPdf"
         onViewFiles={() => navigation.navigate('MainTabs', { screen: 'Files' })}

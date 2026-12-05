@@ -32,7 +32,10 @@ export function MergeScreen({
     navigation.navigate('MainTabs', { screen: 'Files' });
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
+    <SafeAreaView
+      style={styles.safeArea}
+      edges={['left', 'right', 'top', 'bottom']}
+    >
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title}>Merge PDFs</Text>
         <Text style={styles.description}>

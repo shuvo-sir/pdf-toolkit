@@ -21,7 +21,7 @@ export function PdfToImageScreen({
   return (
     <SafeAreaView
       style={styles.screen}
-      edges={['left', 'right', 'bottom']}
+      edges={['left', 'right', 'top', 'bottom']}
     >
       <PdfToImagePanel
         onViewFiles={() => navigation.navigate('MainTabs', { screen: 'Files' })}

@@ -281,7 +281,7 @@ export function SignatureScreen({
   return (
     <SafeAreaView
       style={styles.safeArea}
-      edges={['left', 'right', 'bottom']}
+      edges={['left', 'right', 'top', 'bottom']}
     >
       <View style={styles.screen}>
         <Text style={styles.title}>Signature PDF</Text>

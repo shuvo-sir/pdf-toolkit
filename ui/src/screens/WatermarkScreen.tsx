@@ -84,7 +84,10 @@ export function WatermarkScreen({
   }
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
+    <SafeAreaView
+      style={styles.safeArea}
+      edges={['left', 'right', 'top', 'bottom']}
+    >
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title}>Watermark &amp; Numbers</Text>
         <Text style={styles.description}>

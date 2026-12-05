@@ -197,7 +197,11 @@ export function ImageToPdfPanel({
             </View>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>
-                {isCompactOrder ? 'Reorder pages' : 'Review pages'}
+                {isCompactOrder
+                  ? 'Selected pages'
+                  : mode === 'scanner'
+                    ? 'Selected pages'
+                    : 'Selected images'}
               </Text>
               <Text style={styles.count}>{imagePdf.images.length}</Text>
             </View>

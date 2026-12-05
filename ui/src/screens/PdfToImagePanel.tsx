@@ -55,36 +55,46 @@ export function PdfToImagePanel({
           secondary
         />
 
+        <View style={styles.listHeader}>
+          <Text style={styles.listTitle}>Selected files</Text>
+          <Text style={styles.fileCount}>{image.file ? 1 : 0}</Text>
+        </View>
         {image.file ? (
-          <View style={styles.fileCard}>
-            <MaterialCommunityIcons
-              name="file-pdf-box"
-              size={30}
-              color="#DC2626"
-            />
-            <View style={styles.fileDetails}>
-              <Text numberOfLines={1} style={styles.fileName}>
-                {image.file.name}
-              </Text>
-              <Text style={styles.fileMeta}>
-                {image.pageCount > 0
-                  ? `${image.pageCount} pages`
-                  : 'Reading PDF…'}
-                {' · '}
-                {formatSize(image.file.sizeBytes)}
-              </Text>
+          <View style={styles.list}>
+            <View style={styles.fileCard}>
+              <MaterialCommunityIcons
+                name="file-pdf-box"
+                size={30}
+                color="#DC2626"
+              />
+              <View style={styles.fileDetails}>
+                <Text numberOfLines={1} style={styles.fileName}>
+                  {image.file.name}
+                </Text>
+                <Text style={styles.fileMeta}>
+                  {image.pageCount > 0
+                    ? `${image.pageCount} pages`
+                    : 'Reading PDF…'}
+                  {' · '}
+                  {formatSize(image.file.sizeBytes)}
+                </Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Remove selected PDF"
+                disabled={image.isPicking || image.isLoading || image.isExporting}
+                onPress={image.reset}
+                style={styles.removeButton}
+              >
+                <MaterialCommunityIcons name="close" size={22} color="#596579" />
+              </Pressable>
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Remove selected PDF"
-              disabled={image.isPicking || image.isLoading || image.isExporting}
-              onPress={image.reset}
-              style={styles.removeButton}
-            >
-              <MaterialCommunityIcons name="close" size={22} color="#596579" />
-            </Pressable>
           </View>
-        ) : null}
+        ) : (
+          <View style={styles.empty}>
+            <Text style={styles.emptyText}>No PDF selected yet.</Text>
+          </View>
+        )}
 
         {image.isLoading ? (
           <View style={styles.progress}>
@@ -346,13 +356,34 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     marginBottom: 16,
   },
+  listHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 24,
+    marginBottom: 10,
+  },
+  listTitle: { color: '#17233B', fontSize: 17, fontWeight: '700' },
+  fileCount: { color: '#687385', fontSize: 14 },
+  list: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  empty: {
+    minHeight: 84,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+  },
+  emptyText: { color: '#687385', fontSize: 14 },
   fileCard: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
     padding: 12,
-    marginTop: 16,
   },
   fileDetails: { flex: 1, marginLeft: 10 },
   fileName: { color: '#17233B', fontSize: 14, fontWeight: '700' },

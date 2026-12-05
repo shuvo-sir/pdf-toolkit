@@ -280,7 +280,10 @@ export function CompressScreen({
       : 0;
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
+    <SafeAreaView
+      style={styles.safeArea}
+      edges={['left', 'right', 'top', 'bottom']}
+    >
       {isCompressing ? (
         <View style={styles.progressScreen}>
           <View style={styles.progressIcon}>
