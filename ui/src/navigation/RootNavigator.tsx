@@ -6,6 +6,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from '@expo/vector-icons/build/MaterialCommunityIcons';
+import { CustomTabBar } from '../components/CustomTabBar';
 import { FilesScreen } from '../screens/FilesScreen';
 import { CompressScreen } from '../screens/CompressScreen';
 import { HomeScreen } from '../screens/HomeScreen';
@@ -60,11 +61,11 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 function MainTabs() {
   return (
     <Tabs.Navigator
+      tabBar={(props) => <CustomTabBar {...props} />}
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarActiveTintColor: '#2457D6',
-        tabBarInactiveTintColor: '#687385',
-        tabBarStyle: { backgroundColor: '#FFFFFF' },
+        tabBarInactiveTintColor: '#8792A5',
         tabBarIcon: ({ color, size }) => (
           <MaterialCommunityIcons
             name={
