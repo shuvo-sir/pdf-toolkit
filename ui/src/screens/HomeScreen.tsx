@@ -12,7 +12,6 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from '@expo/vector-icons/build/MaterialCommunityIcons';
-import { AdBanner } from '../components/AdBanner';
 import type { RootTabScreenProps } from '../navigation/RootNavigator';
 import { listSavedFiles, type SavedFile } from '../services/localFiles';
 
@@ -224,7 +223,6 @@ export function HomeScreen({
           A product by Shuvix
         </Text>
       </ScrollView>
-      <AdBanner />
     </SafeAreaView>
   );
 }

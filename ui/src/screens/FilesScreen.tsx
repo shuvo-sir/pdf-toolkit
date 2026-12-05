@@ -13,7 +13,6 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from '@expo/vector-icons/build/MaterialCommunityIcons';
-import { AdBanner } from '../components/AdBanner';
 import {
   deleteSavedFile,
   listSavedFiles,
@@ -393,7 +392,6 @@ export function FilesScreen({
           )}
         />
       )}
-      <AdBanner />
     </SafeAreaView>
   );
 }

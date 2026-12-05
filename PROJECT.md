@@ -60,7 +60,7 @@ Anything else → **ask first**.
 | 4 | Image → PDF (multiple images, one per A4 page; fit whole image with white margins) | ⬜ |
 | 5 | Home screen grid with Merge, Split, PDF → Image, and Image → PDF shortcuts; no recent-files section | ⬜ |
 | 6 | Compress PDF (re-rasterize at target DPI → rebuild with pdf-lib) | ⬜ |
-| 7 | Monetization — RevenueCat (Pro + Daily Pass), AdMob banner | ⬜ |
+| 7 | Monetization — RevenueCat (Pro + Daily Pass), ad-free launch | ⬜ |
 | 8 | Tier-2 Pro tools — OCR (ML Kit), signature, watermark, page numbers | 🟡 Watermark and page numbers implemented; OCR and signature pending |
 | 9 | Password protect/unlock (needs native module) | ⬜ deferred |
 | 10 | PDF → Word (.docx) — may need backend | ⬜ deferred |

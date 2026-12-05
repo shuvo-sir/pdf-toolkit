@@ -17,7 +17,7 @@
       }
     },
     "android": {
-      "package": "com.shuvix.pdftoolkit",
+      "package": "com.shuvix.pdftoolkit_1",
       "icon": "./assets/icon.png",
       "blockedPermissions": [
         "android.permission.MANAGE_EXTERNAL_STORAGE",
@@ -35,14 +35,7 @@
     },
     "plugins": [
       "expo-sharing",
-      "expo-asset",
-      [
-        "react-native-google-mobile-ads",
-        {
-          "androidAppId": "ca-app-pub-6993228377663784~7943450370",
-          "iosAppId": "ca-app-pub-3940256099942544~1458002511"
-        }
-      ]
+      "expo-asset"
     ],
     "extra": {
       "eas": {
