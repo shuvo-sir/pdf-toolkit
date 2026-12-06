@@ -12,6 +12,7 @@ import { buildPdfThumbnailHtml } from '../services/pdfViewer';
 /** Owns PDF selection, page selection, sequential rendering, and image saves. */
 export function usePdfToImage() {
   const rendererRef = useRef<PdfPageGridHandle>(null);
+  const exportOperationActive = useRef(false);
   const [file, setFile] = useState<PdfInput | null>(null);
   const [html, setHtml] = useState<string | null>(null);
   const [pageCount, setPageCount] = useState(0);
@@ -134,7 +135,8 @@ export function usePdfToImage() {
 
   /** Renders and saves selected pages one at a time to limit peak memory use. */
   async function exportSelection(): Promise<void> {
-    if (!file || selectedPages.length === 0 || !isReady || rangeError) return;
+    if (!file || selectedPages.length === 0 || !isReady || rangeError || exportOperationActive.current) return;
+    exportOperationActive.current = true;
     setIsExporting(true);
     setError(null);
     setSavedFiles([]);
@@ -159,6 +161,7 @@ export function usePdfToImage() {
       );
     } finally {
       setIsExporting(false);
+      exportOperationActive.current = false;
     }
   }
 

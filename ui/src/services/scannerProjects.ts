@@ -32,15 +32,35 @@ export async function listScannerProjects(): Promise<ScannerProjectSummary[]> {
   for (const entry of directory.list()) {
     if (!(entry instanceof Directory)) continue;
     const projectFile = new File(entry, PROJECT_FILE);
-    if (!projectFile.exists) continue;
-    const project = parseProject(await projectFile.text());
-    projects.push({
-      id: project.id,
-      name: project.name,
-      pdfName: project.pdfName,
-      modifiedMs: project.modifiedMs,
-      pageCount: project.images.length,
-    });
+    if (!projectFile.exists) {
+      try {
+        entry.delete();
+      } catch {
+        // An invalid project directory can be cleaned on a later attempt.
+      }
+      continue;
+    }
+    try {
+      const project = parseProject(await projectFile.text());
+      const availableImages = project.images.filter(
+        (image) => new File(image.uri).exists,
+      );
+      if (availableImages.length === 0 && project.images.length > 0) continue;
+      projects.push({
+        id: project.id,
+        name: project.name,
+        pdfName: project.pdfName,
+        modifiedMs: project.modifiedMs,
+        pageCount: availableImages.length,
+      });
+    } catch {
+      // Keep one invalid project from hiding all valid recent documents.
+      try {
+        entry.delete();
+      } catch {
+        // Best-effort cleanup; the entry will remain safely inaccessible.
+      }
+    }
   }
   return projects.sort((left, right) => right.modifiedMs - left.modifiedMs);
 }
@@ -54,7 +74,26 @@ export async function loadScannerProject(id: string): Promise<ScannerProject> {
   if (!file.exists) throw new Error('Recent document not found.');
   const project = parseProject(await file.text());
   if (project.id !== id) throw new Error('Recent document data is invalid.');
-  return project;
+  const images = project.images.filter((image) => new File(image.uri).exists);
+  if (images.length === 0 && project.images.length > 0) {
+    throw new Error('The source pages for this recent document are missing.');
+  }
+  return { ...project, images };
+}
+
+/** Deletes a scanner project and all of its private source pages. */
+export async function deleteScannerProject(id: string): Promise<void> {
+  const directory = new Directory(
+    Paths.document,
+    PROJECTS_DIRECTORY,
+    id,
+  );
+  if (!directory.exists) return;
+  try {
+    directory.delete();
+  } catch (error) {
+    if (directory.exists) throw error;
+  }
 }
 
 /** Saves the current pages and their editing settings for later reopening. */
@@ -100,10 +139,23 @@ export async function saveScannerProject(
   const projectFile = new File(directory, PROJECT_FILE);
   if (!projectFile.exists) projectFile.create();
   await projectFile.write(JSON.stringify(savedProject));
+
+  const referencedUris = new Set(savedProject.images.map((image) => image.uri));
+  for (const entry of directory.list()) {
+    if (!(entry instanceof File)) continue;
+    if (entry.name === PROJECT_FILE || referencedUris.has(entry.uri)) continue;
+    if (/^page-\d+-.+\.(?:png|jpe?g)$/i.test(entry.name)) {
+      try {
+        entry.delete();
+      } catch {
+        // Removing stale source pages is best-effort.
+      }
+    }
+  }
   return savedProject;
 }
 
-function parseProject(serialized: string): ScannerProject {
+export function parseProject(serialized: string): ScannerProject {
   let value: unknown;
   try {
     value = JSON.parse(serialized);
@@ -116,12 +168,15 @@ function parseProject(serialized: string): ScannerProject {
     value === null ||
     !('id' in value) ||
     typeof value.id !== 'string' ||
+    !value.id.trim() ||
     !('name' in value) ||
     typeof value.name !== 'string' ||
+    !value.name.trim() ||
     !('pdfName' in value) ||
     typeof value.pdfName !== 'string' ||
     !('modifiedMs' in value) ||
     typeof value.modifiedMs !== 'number' ||
+    !Number.isFinite(value.modifiedMs) ||
     !('pageSize' in value) ||
     (value.pageSize !== 'a4' && value.pageSize !== 'original') ||
     !('images' in value) ||
@@ -153,17 +208,28 @@ function isImageInput(value: unknown): value is ImageInput {
     (value.mimeType === 'image/jpeg' || value.mimeType === 'image/png') &&
     'sizeBytes' in value &&
     typeof value.sizeBytes === 'number' &&
+    Number.isFinite(value.sizeBytes) &&
+    value.sizeBytes > 0 &&
     'width' in value &&
     typeof value.width === 'number' &&
+    Number.isFinite(value.width) &&
+    value.width > 0 &&
     'height' in value &&
     typeof value.height === 'number' &&
+    Number.isFinite(value.height) &&
+    value.height > 0 &&
     'rotation' in value &&
     typeof value.rotation === 'number' &&
+    Number.isFinite(value.rotation) &&
     'zoomScale' in value &&
     typeof value.zoomScale === 'number' &&
+    Number.isFinite(value.zoomScale) &&
+    value.zoomScale > 0 &&
     'offsetX' in value &&
     typeof value.offsetX === 'number' &&
+    Number.isFinite(value.offsetX) &&
     'offsetY' in value &&
-    typeof value.offsetY === 'number'
+    typeof value.offsetY === 'number' &&
+    Number.isFinite(value.offsetY)
   );
 }

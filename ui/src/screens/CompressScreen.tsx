@@ -42,6 +42,7 @@ interface CompressionResult {
 export function CompressScreen({
   navigation,
 }: RootStackScreenProps<'Compress'>) {
+  const compressionOperationActive = useRef(false);
   const renderer = useRef<{
     injectJavaScript: (script: string) => void;
   } | null>(null);
@@ -90,7 +91,8 @@ export function CompressScreen({
   }
 
   async function startCompression(): Promise<void> {
-    if (!file || !mode || isCompressing) return;
+    if (!file || !mode || isCompressing || compressionOperationActive.current) return;
+    compressionOperationActive.current = true;
     setError(null);
     setNotice(null);
     setResult(null);
@@ -112,6 +114,7 @@ export function CompressScreen({
         setError(toMessage(reason));
       } finally {
         setIsCompressing(false);
+        compressionOperationActive.current = false;
       }
       return;
     }
@@ -122,6 +125,7 @@ export function CompressScreen({
     } catch (reason) {
       setError(toMessage(reason));
       setIsCompressing(false);
+      compressionOperationActive.current = false;
     }
   }
 
@@ -131,6 +135,7 @@ export function CompressScreen({
       setError('Strong compression supports PDFs up to 100 pages.');
       setRendererHtml(null);
       setIsCompressing(false);
+      compressionOperationActive.current = false;
       return;
     }
     started.current = true;
@@ -152,6 +157,7 @@ export function CompressScreen({
         setIsCompressing(false);
         setRendererHtml(null);
         started.current = false;
+        compressionOperationActive.current = false;
       });
     renderer.current?.injectJavaScript('window.startCompression(); true;');
   }
@@ -166,6 +172,7 @@ export function CompressScreen({
       setError(reason.message);
       setIsCompressing(false);
       setRendererHtml(null);
+      compressionOperationActive.current = false;
       return;
     }
     if (
@@ -193,24 +200,9 @@ export function CompressScreen({
       setError(detail);
       setIsCompressing(false);
       setRendererHtml(null);
+      compressionOperationActive.current = false;
       return;
     }
-    if (
-      typeof message === 'object' &&
-      message !== null &&
-      'type' in message &&
-      message.type === 'compression-timing' &&
-      'page' in message &&
-      typeof message.page === 'number' &&
-      'time_bridge' in message &&
-      typeof message.time_bridge === 'number'
-    ) {
-      console.log(
-        `[pdf-compression] page ${message.page} time_bridge: ${message.time_bridge.toFixed(1)} ms`,
-      );
-      return;
-    }
-
     if (
       typeof message === 'object' &&
       message !== null &&
@@ -223,16 +215,6 @@ export function CompressScreen({
       renderer.current?.injectJavaScript(
         `window.acknowledgeCompressionBridge(${message.page}); true;`,
       );
-      if (
-        'time_render' in message &&
-        typeof message.time_render === 'number' &&
-        'time_encode' in message &&
-        typeof message.time_encode === 'number'
-      ) {
-        console.log(
-          `[pdf-compression] page ${message.page} time_render: ${message.time_render.toFixed(1)} ms; time_encode: ${message.time_encode.toFixed(1)} ms`,
-        );
-      }
     }
 
     void handleStrongCompressionMessage(
@@ -341,6 +323,7 @@ export function CompressScreen({
                 setError(reason.message);
                 setIsCompressing(false);
                 setRendererHtml(null);
+                compressionOperationActive.current = false;
               }}
               style={styles.hiddenRenderer}
             />

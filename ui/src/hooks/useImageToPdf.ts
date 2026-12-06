@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   pickImageFiles,
   type ImageInput,
@@ -15,15 +15,18 @@ import {
   saveScannerProject,
   type ScannerPageSize,
 } from '../services/scannerProjects';
+import { deleteScannerPage } from '../services/scannerPageStorage';
 
 /** Owns image selection, review edits, PDF generation, and save feedback. */
 export function useImageToPdf(
   projectId?: string,
   projectLoadId?: number,
 ) {
+  const createOperationActive = useRef(false);
   const [images, setImages] = useState<ImageInput[]>([]);
   const [pageSize, setPageSize] = useState<ScannerPageSize>('a4');
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
+  const [projectName, setProjectName] = useState<string>('Document');
   const [isLoadingProject, setIsLoadingProject] = useState(false);
   const [isPicking, setIsPicking] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
@@ -40,6 +43,7 @@ export function useImageToPdf(
     setIsLoadingProject(true);
     setImages([]);
     setActiveProjectId(null);
+    setProjectName('Document');
     setPageSize('a4');
     setError(null);
     setNotice(null);
@@ -50,6 +54,7 @@ export function useImageToPdf(
         setImages(project.images);
         setPageSize(project.pageSize);
         setActiveProjectId(project.id);
+        setProjectName(project.name);
       })
       .catch((reason: unknown) => {
         if (!isCurrent) return;
@@ -117,63 +122,80 @@ export function useImageToPdf(
   }
 
   function moveImageTo(imageId: string, targetIndex: number): void {
-    setImages((current) => {
-      const fromIndex = current.findIndex((image) => image.id === imageId);
-      if (
-        fromIndex < 0 ||
-        targetIndex < 0 ||
-        targetIndex >= current.length ||
-        fromIndex === targetIndex
-      ) {
-        return current;
-      }
-      const reordered = [...current];
-      const [image] = reordered.splice(fromIndex, 1);
-      reordered.splice(targetIndex, 0, image);
-      return reordered;
-    });
+    const fromIndex = images.findIndex((image) => image.id === imageId);
+    if (
+      fromIndex < 0 ||
+      targetIndex < 0 ||
+      targetIndex >= images.length ||
+      fromIndex === targetIndex
+    ) {
+      return;
+    }
+    const reordered = [...images];
+    const [image] = reordered.splice(fromIndex, 1);
+    reordered.splice(targetIndex, 0, image);
+    setImages(reordered);
     setSavedFile(null);
+    persistActiveProject(reordered, pageSize);
   }
 
   function rotateImage(imageId: string): void {
-    setImages((current) =>
-      current.map((image) =>
-        image.id === imageId
-          ? { ...image, rotation: (image.rotation + 90) % 360 }
-          : image,
-      ),
+    const rotated = images.map((image) =>
+      image.id === imageId
+        ? { ...image, rotation: (image.rotation + 90) % 360 }
+        : image,
     );
+    setImages(rotated);
     setSavedFile(null);
+    persistActiveProject(rotated, pageSize);
   }
 
   function setImageTransform(
     imageId: string,
     transform: Pick<ImageInput, 'zoomScale' | 'offsetX' | 'offsetY'>,
   ): void {
-    setImages((current) =>
-      current.map((image) =>
-        image.id === imageId
-          ? {
-              ...image,
-              zoomScale: Math.max(0.25, Math.min(4, transform.zoomScale)),
-              offsetX: Math.max(-1, Math.min(1, transform.offsetX)),
-              offsetY: Math.max(-1, Math.min(1, transform.offsetY)),
-            }
-          : image,
-      ),
+    const transformed = images.map((image) =>
+      image.id === imageId
+        ? {
+            ...image,
+            zoomScale: Math.max(0.25, Math.min(4, transform.zoomScale)),
+            offsetX: Math.max(-1, Math.min(1, transform.offsetX)),
+            offsetY: Math.max(-1, Math.min(1, transform.offsetY)),
+          }
+        : image,
     );
+    setImages(transformed);
     setSavedFile(null);
+    persistActiveProject(transformed, pageSize);
   }
 
   function removeImage(imageId: string): void {
-    setImages((current) => current.filter((image) => image.id !== imageId));
+    const removed = images.find((image) => image.id === imageId);
+    if (!removed) return;
+    const remaining = images.filter((image) => image.id !== imageId);
+    setImages(remaining);
     setError(null);
     setSavedFile(null);
+    if (activeProjectId) {
+      void saveScannerProject({
+        id: activeProjectId,
+        name: projectName,
+        pdfName: `${projectName}.pdf`,
+        modifiedMs: Date.now(),
+        pageSize,
+        images: remaining,
+      }).catch((reason: unknown) => {
+        setError(toUserMessage(reason, 'Could not update this recent document.'));
+      });
+    } else {
+      deleteScannerPage(removed.uri);
+    }
   }
 
   function choosePageSize(nextPageSize: ScannerPageSize): void {
     setPageSize(nextPageSize);
     setSavedFile(null);
+    persistActiveProject(images, nextPageSize);
   }
 
   function reportPreviewError(name: string): void {
@@ -186,10 +208,12 @@ export function useImageToPdf(
       isPicking ||
       isScanning ||
       isExporting ||
-      isLoadingProject
+      isLoadingProject ||
+      createOperationActive.current
     ) {
       return;
     }
+    createOperationActive.current = true;
     setIsExporting(true);
     setIsSaving(false);
     setError(null);
@@ -202,15 +226,6 @@ export function useImageToPdf(
         `scanner-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const normalizedName = normalizePdfName(name);
       const pdfName = `${normalizedName}.pdf`;
-      const project = await saveScannerProject({
-        id: projectId,
-        name: normalizedName,
-        pdfName,
-        modifiedMs: Date.now(),
-        pageSize,
-        images,
-      });
-      setActiveProjectId(project.id);
       const pdfBytes = await createImagePdf(
         images,
         (done, total) => setExportProgress({ done, total }),
@@ -218,7 +233,22 @@ export function useImageToPdf(
       );
       setIsSaving(true);
       const savedFile = await saveNamedImagePdfBytes(pdfBytes, normalizedName);
-      await saveScannerProject({ ...project, pdfName: savedFile.name });
+      try {
+        const project = await saveScannerProject({
+          id: projectId,
+          name: normalizedName,
+          pdfName: savedFile.name,
+          modifiedMs: Date.now(),
+          pageSize,
+          images,
+        });
+        setActiveProjectId(project.id);
+        setProjectName(project.name);
+      } catch (reason) {
+        setNotice(
+          `Saved ${savedFile.name}, but the recent-document project could not be updated.`,
+        );
+      }
       setSavedFile(savedFile);
       setImages([]);
     } catch (reason) {
@@ -226,17 +256,45 @@ export function useImageToPdf(
     } finally {
       setIsExporting(false);
       setIsSaving(false);
+      createOperationActive.current = false;
     }
   }
 
   function reset(): void {
+    if (!activeProjectId) {
+      for (const image of images) {
+        try {
+          deleteScannerPage(image.uri);
+        } catch {
+          // Temporary page cleanup is best effort.
+        }
+      }
+    }
     setImages([]);
     setPageSize('a4');
     setActiveProjectId(null);
+    setProjectName('Document');
     setError(null);
     setNotice(null);
     setSavedFile(null);
     setExportProgress({ done: 0, total: 0 });
+  }
+
+  function persistActiveProject(
+    nextImages: ImageInput[],
+    nextPageSize: ScannerPageSize,
+  ): void {
+    if (!activeProjectId) return;
+    void saveScannerProject({
+      id: activeProjectId,
+      name: projectName,
+      pdfName: `${projectName}.pdf`,
+      modifiedMs: Date.now(),
+      pageSize: nextPageSize,
+      images: nextImages,
+    }).catch((reason: unknown) => {
+      setError(toUserMessage(reason, 'Could not update this recent document.'));
+    });
   }
 
   return {

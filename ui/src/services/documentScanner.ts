@@ -16,7 +16,6 @@ export async function scanDocumentPages(
   existingImages: ImageInput[],
 ): Promise<ImageInput[] | null> {
   if (isScannerActive) {
-    console.warn('Scanner is already active, ignoring request.');
     return null;
   }
   isScannerActive = true;

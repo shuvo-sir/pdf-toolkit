@@ -27,7 +27,7 @@ export const SignatureCanvas = forwardRef<
         onBegin={() => onSignatureSaved(null)}
         onClear={() => onSignatureSaved(null)}
         onEmpty={() => onSignatureSaved(null)}
-        onError={(error) => console.warn('Signature canvas failed', error)}
+        onError={() => onSignatureSaved(null)}
         onOK={(signature) => {
           const dataUrl = signature.startsWith('data:image/png;base64,')
             ? signature

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { PdfInput } from '@pdf-toolkit/shared';
 import { buildPdfThumbnailHtml } from '../services/pdfViewer';
 import { pickPdfFile } from '../services/documentPicker';
@@ -13,6 +13,7 @@ import {
 
 /** Owns source selection, page selection, preview progress, and PDF export. */
 export function useSplitPdf() {
+  const exportOperationActive = useRef(false);
   const [file, setFile] = useState<PdfInput | null>(null);
   const [html, setHtml] = useState<string | null>(null);
   const [pageCount, setPageCount] = useState(0);
@@ -114,7 +115,8 @@ export function useSplitPdf() {
 
   /** Splits the selected pages and saves the result to the platform's output folder. */
   async function exportSelection(): Promise<void> {
-    if (!file || selectedPages.length === 0 || rangeError) return;
+    if (!file || selectedPages.length === 0 || rangeError || exportOperationActive.current) return;
+    exportOperationActive.current = true;
     setIsExporting(true);
     setError(null);
     setSavedFile(null);
@@ -131,6 +133,7 @@ export function useSplitPdf() {
       setError(toUserMessage(reason));
     } finally {
       setIsExporting(false);
+      exportOperationActive.current = false;
     }
   }
 

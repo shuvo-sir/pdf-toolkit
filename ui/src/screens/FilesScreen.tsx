@@ -23,6 +23,7 @@ import {
 } from '../services/localFiles';
 import {
   listScannerProjects,
+  deleteScannerProject,
   type ScannerProjectSummary,
 } from '../services/scannerProjects';
 import type { RootTabScreenProps } from '../navigation/RootNavigator';
@@ -143,6 +144,30 @@ export function FilesScreen({
                 }
               } catch (reason) {
                 showFileError(reason, 'delete PDFs');
+              }
+            })();
+          },
+        },
+      ],
+    );
+  };
+
+  const confirmDeleteRecentProject = (project: ScannerProjectSummary) => {
+    Alert.alert(
+      'Delete recent document?',
+      `${project.name} and its source pages will be removed.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              try {
+                await deleteScannerProject(project.id);
+                await refreshFiles();
+              } catch (reason) {
+                showFileError(reason, 'delete recent document');
               }
             })();
           },
@@ -273,41 +298,57 @@ export function FilesScreen({
                   Reopen a saved scanner project to edit its pages.
                 </Text>
                 {recentDocuments.map((project) => (
-                  <Pressable
-                    key={project.id}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Edit ${project.name}`}
-                    onPress={() =>
-                      navigation.navigate('Scanner', {
-                        scannerProjectId: project.id,
-                        scannerProjectLoadId: Date.now(),
-                      })
-                    }
-                    style={({ pressed }) => [
-                      styles.recentRow,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <MaterialCommunityIcons
-                      name="file-document-edit-outline"
-                      size={30}
-                      color="#2457D6"
-                    />
-                    <View style={styles.fileDetails}>
-                      <Text numberOfLines={1} style={styles.fileName}>
-                        {project.name}
-                      </Text>
-                      <Text style={styles.fileMetadata}>
-                        {project.pageCount} {project.pageCount === 1 ? 'page' : 'pages'} ·{' '}
-                        {new Date(project.modifiedMs).toLocaleString()}
-                      </Text>
-                    </View>
-                    <MaterialCommunityIcons
-                      name="chevron-right"
-                      size={24}
-                      color="#8792A5"
-                    />
-                  </Pressable>
+                  <View key={project.id} style={styles.recentRow}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Edit ${project.name}`}
+                      onPress={() =>
+                        navigation.navigate('Scanner', {
+                          scannerProjectId: project.id,
+                          scannerProjectLoadId: Date.now(),
+                        })
+                      }
+                      style={({ pressed }) => [
+                        styles.recentEdit,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <MaterialCommunityIcons
+                        name="file-document-edit-outline"
+                        size={30}
+                        color="#2457D6"
+                      />
+                      <View style={styles.fileDetails}>
+                        <Text numberOfLines={1} style={styles.fileName}>
+                          {project.name}
+                        </Text>
+                        <Text style={styles.fileMetadata}>
+                          {project.pageCount} {project.pageCount === 1 ? 'page' : 'pages'} ·{' '}
+                          {new Date(project.modifiedMs).toLocaleString()}
+                        </Text>
+                      </View>
+                      <MaterialCommunityIcons
+                        name="chevron-right"
+                        size={24}
+                        color="#8792A5"
+                      />
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Delete ${project.name}`}
+                      onPress={() => confirmDeleteRecentProject(project)}
+                      style={({ pressed }) => [
+                        styles.recentDelete,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <MaterialCommunityIcons
+                        name="delete-outline"
+                        size={22}
+                        color="#DC2626"
+                      />
+                    </Pressable>
+                  </View>
                 ))}
               </View>
             ) : undefined
@@ -458,13 +499,24 @@ const styles = StyleSheet.create({
   },
   recentDescription: { color: '#687385', fontSize: 12, marginBottom: 10 },
   recentRow: {
-    minHeight: 68,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
-    padding: 12,
     marginBottom: 8,
+  },
+  recentEdit: {
+    flex: 1,
+    minHeight: 68,
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+  },
+  recentDelete: {
+    width: 48,
+    height: 68,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   row: {
     flexDirection: 'row',

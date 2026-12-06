@@ -54,6 +54,7 @@ export function SignatureScreen({
 }: RootStackScreenProps<'Signature'>) {
   const rendererRef = useRef<PdfPageGridHandle>(null);
   const signatureRef = useRef<SignatureViewRef | null>(null);
+  const signingOperationActive = useRef(false);
   const [file, setFile] = useState<PdfInput | null>(null);
   const [selectedUri, setSelectedUri] = useState<string | null>(null);
   const [step, setStep] = useState<'select' | 'place'>('select');
@@ -108,15 +109,6 @@ export function SignatureScreen({
     () => setIsDraggingSignature(false),
     [],
   );
-
-  useEffect(() => {
-    if (step === 'place') {
-      console.log(
-        'Signature State in Step 2:',
-        signatureBase64 ? 'HAS DATA' : 'EMPTY',
-      );
-    }
-  }, [signatureBase64, step]);
 
   useEffect(() => {
     if (!selectedUri || !rendererHtml) return;
@@ -244,11 +236,13 @@ export function SignatureScreen({
       !signatureBase64 ||
       !signatureBounds ||
       !outputName.trim() ||
-      isProcessing
+      isProcessing ||
+      signingOperationActive.current
     ) {
       return;
     }
 
+    signingOperationActive.current = true;
     setIsProcessing(true);
     try {
       const x = (signatureBounds.x / pageFrame.width) * pageSize.width;
@@ -275,6 +269,7 @@ export function SignatureScreen({
       showError(reason);
     } finally {
       setIsProcessing(false);
+      signingOperationActive.current = false;
     }
   }
 

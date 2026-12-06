@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { PdfInput } from '@pdf-toolkit/shared';
 import { pickPdfFiles } from '../services/documentPicker';
 import { PdfMergeError, mergePdfFiles } from '../services/pdfMerge';
@@ -6,6 +6,7 @@ import { saveMergedBytes, type SavedFile } from '../services/localFiles';
 
 /** Owns selection, ordering, merge progress, and private-save feedback. */
 export function useMergePdf() {
+  const mergeOperationActive = useRef(false);
   const [files, setFiles] = useState<PdfInput[]>([]);
   const [isPicking, setIsPicking] = useState(false);
   const [isMerging, setIsMerging] = useState(false);
@@ -57,6 +58,8 @@ export function useMergePdf() {
 
   /** Merges the current order and saves the result to the platform's output folder. */
   async function mergeAndSave(): Promise<void> {
+    if (mergeOperationActive.current) return;
+    mergeOperationActive.current = true;
     setIsMerging(true);
     setError(null);
     setSavedFile(null);
@@ -67,6 +70,7 @@ export function useMergePdf() {
       setError(toUserMessage(reason));
     } finally {
       setIsMerging(false);
+      mergeOperationActive.current = false;
     }
   }
 

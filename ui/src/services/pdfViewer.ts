@@ -302,15 +302,8 @@ export async function buildPdfCompressionHtml(
   let pdf;
   let nextPage = 1;
   let pendingBridgePage = 0;
-  let pendingBridgeStartedAt = 0;
   window.acknowledgeCompressionBridge = (pageNumber) => {
     if (pendingBridgePage !== pageNumber) return;
-    console.timeEnd('time_bridge');
-    send({
-      type: 'compression-timing',
-      page: pageNumber,
-      time_bridge: performance.now() - pendingBridgeStartedAt
-    });
     pendingBridgePage = 0;
   };
   {
@@ -374,8 +367,6 @@ export async function buildPdfCompressionHtml(
     let base64;
     let width;
     let height;
-    let renderMs;
-    let encodeMs;
     let failure;
     try {
       page = await pdf.getPage(pageNumber);
@@ -388,8 +379,6 @@ export async function buildPdfCompressionHtml(
       canvas.height = Math.ceil(viewport.height);
       const context = canvas.getContext('2d');
       if (!context) throw new Error('Could not create an image canvas.');
-      const renderStartedAt = performance.now();
-      console.time('time_render');
       try {
         await page.render({
           canvasContext: context,
@@ -397,16 +386,10 @@ export async function buildPdfCompressionHtml(
           background: '#ffffff'
         }).promise;
       } finally {
-        console.timeEnd('time_render');
-        renderMs = performance.now() - renderStartedAt;
       }
-      const encodeStartedAt = performance.now();
-      console.time('time_encode');
       try {
         base64 = await encodeCanvasAsJpegBase64(canvas);
       } finally {
-        console.timeEnd('time_encode');
-        encodeMs = performance.now() - encodeStartedAt;
       }
     } catch (error) {
       failure = error && error.message ? error.message : String(error);
@@ -425,17 +408,13 @@ export async function buildPdfCompressionHtml(
       send({ type: 'compression-error', page: pageNumber, message: failure });
       return;
     }
-    console.time('time_bridge');
     pendingBridgePage = pageNumber;
-    pendingBridgeStartedAt = performance.now();
     send({
       type: 'compression-page',
       page: pageNumber,
       total: pdf.numPages,
       width,
       height,
-      time_render: renderMs,
-      time_encode: encodeMs,
       base64
     });
   };

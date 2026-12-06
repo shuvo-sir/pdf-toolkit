@@ -161,12 +161,7 @@ async function embedJpegWithTiming(
   document: PDFDocument,
   jpg: Uint8Array,
 ) {
-  console.time('time_embed');
-  try {
-    return await document.embedJpg(jpg);
-  } finally {
-    console.timeEnd('time_embed');
-  }
+  return document.embedJpg(jpg);
 }
 
 /** Rejects an active compression when its WebView renderer is interrupted. */
