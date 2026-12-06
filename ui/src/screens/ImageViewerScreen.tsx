@@ -2,21 +2,21 @@ import { useRef, useState } from 'react';
 import {
   Animated,
   PanResponder,
-  Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/build/MaterialCommunityIcons';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import type { RootStackScreenProps } from '../navigation/RootNavigator';
 
 /** Displays a saved image fitted to the available screen space. */
 export function ImageViewerScreen({
-  navigation,
   route,
 }: RootStackScreenProps<'ImageViewer'>) {
   const { uri, name } = route.params;
   const [error, setError] = useState(false);
+  const [showPageName, setShowPageName] = useState(true);
   const scale = useRef(new Animated.Value(1)).current;
   const translateX = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(0)).current;
@@ -25,6 +25,7 @@ export function ImageViewerScreen({
   const gestureStart = useRef({ x: 0, y: 0 });
   const pinchStart = useRef({ distance: 0, scale: 1 });
   const viewport = useRef({ width: 0, height: 0 });
+  const gestureWasMultiTouch = useRef(false);
   const panResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
@@ -32,6 +33,7 @@ export function ImageViewerScreen({
       onPanResponderGrant: (event) => {
         gestureStart.current = { ...translation.current };
         const { touches } = event.nativeEvent;
+        gestureWasMultiTouch.current = touches.length >= 2;
         if (touches.length >= 2) {
           const [first, second] = touches;
           pinchStart.current = {
@@ -46,6 +48,7 @@ export function ImageViewerScreen({
       onPanResponderMove: (event, gestureState) => {
         const { touches } = event.nativeEvent;
         if (touches.length >= 2) {
+          gestureWasMultiTouch.current = true;
           const [first, second] = touches;
           const distance = Math.hypot(
             first.pageX - second.pageX,
@@ -87,8 +90,16 @@ export function ImageViewerScreen({
         translateX.setValue(translation.current.x);
         translateY.setValue(translation.current.y);
       },
-      onPanResponderRelease: () => {
+      onPanResponderRelease: (_event, gestureState) => {
         pinchStart.current.distance = 0;
+        if (
+          !gestureWasMultiTouch.current &&
+          Math.abs(gestureState.dx) < 8 &&
+          Math.abs(gestureState.dy) < 8
+        ) {
+          setShowPageName((visible) => !visible);
+        }
+        gestureWasMultiTouch.current = false;
         if (scaleValue.current <= 1) {
           scaleValue.current = 1;
           translation.current = { x: 0, y: 0 };
@@ -99,25 +110,20 @@ export function ImageViewerScreen({
       },
       onPanResponderTerminate: () => {
         pinchStart.current.distance = 0;
+        gestureWasMultiTouch.current = false;
       },
     }),
   ).current;
 
   return (
-    <View style={styles.screen}>
-      <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          onPress={() => navigation.goBack()}
-          style={styles.backButton}
-        >
-          <MaterialCommunityIcons name="arrow-left" size={25} color="#17233B" />
-        </Pressable>
-        <Text numberOfLines={1} style={styles.fileName}>
-          {name}
-        </Text>
-      </View>
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      {showPageName && !error ? (
+        <View pointerEvents="none" style={styles.pageNameContainer}>
+          <Text numberOfLines={1} style={styles.pageName}>
+            {name}
+          </Text>
+        </View>
+      ) : null}
       {error ? (
         <View style={styles.error}>
           <MaterialCommunityIcons
@@ -156,21 +162,31 @@ export function ImageViewerScreen({
           />
         </View>
       )}
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#F6F8FC' },
-  header: {
-    height: 56,
-    flexDirection: 'row',
+  pageNameContainer: {
+    position: 'absolute',
+    top: 14,
+    left: 24,
+    right: 24,
+    zIndex: 1,
     alignItems: 'center',
-    backgroundColor: '#F6F8FC',
-    paddingHorizontal: 8,
   },
-  backButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  fileName: { flex: 1, color: '#17233B', fontSize: 17, fontWeight: '700' },
+  pageName: {
+    maxWidth: '100%',
+    overflow: 'hidden',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: 'rgba(23, 35, 59, 0.78)',
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+  },
   imageContainer: { flex: 1, overflow: 'hidden' },
   image: { flex: 1, width: '100%' },
   error: {

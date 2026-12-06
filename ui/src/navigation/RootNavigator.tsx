@@ -162,12 +162,12 @@ export function RootNavigator() {
         <Stack.Screen
           name="PdfViewer"
           component={PdfViewerScreen}
-          options={{ headerShown: true, title: 'PDF Viewer' }}
+          options={{ headerShown: false }}
         />
         <Stack.Screen
           name="ImageViewer"
           component={ImageViewerScreen}
-          options={{ headerShown: true, title: 'Image Viewer' }}
+          options={{ headerShown: false }}
         />
       </Stack.Navigator>
     </NavigationContainer>

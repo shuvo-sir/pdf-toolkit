@@ -152,7 +152,7 @@ export function FilesScreen({
   };
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <SafeAreaView style={styles.screen} edges={['top']}>
       <View style={styles.heading}>
         <View style={styles.headingText}>
           <Text style={styles.title}>My Files</Text>

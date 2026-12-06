@@ -77,7 +77,7 @@ export function HomeScreen({
   ];
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.content}
@@ -87,18 +87,6 @@ export function HomeScreen({
             <Text style={styles.appName}>PDF Toolkit</Text>
             <Text style={styles.subtitle}>Your documents, in one place</Text>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Settings"
-            onPress={() => navigation.navigate('Settings')}
-            style={styles.settingsButton}
-          >
-            <MaterialCommunityIcons
-              name="cog-outline"
-              size={23}
-              color="#2457D6"
-            />
-          </Pressable>
         </View>
 
         <Pressable
@@ -244,14 +232,6 @@ const styles = StyleSheet.create({
   },
   appName: { color: '#17233B', fontSize: 27, fontWeight: '800' },
   subtitle: { color: '#687385', fontSize: 13, marginTop: 4 },
-  settingsButton: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 22,
-  },
   scanCard: {
     minHeight: 104,
     flexDirection: 'row',

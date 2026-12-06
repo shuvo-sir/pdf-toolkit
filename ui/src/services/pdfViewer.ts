@@ -9,10 +9,13 @@ let pdfJsSourcesPromise: Promise<{
   workerSource: string;
 }> | null = null;
 
-/** Builds an offline viewer that requests PDF byte ranges from the native app. */
-export async function buildPdfViewerHtml(fileSize: number): Promise<string> {
+/** Builds an offline viewer that receives PDF data from the native app. */
+export async function buildPdfViewerHtml(
+  fileSize: number,
+  name: string,
+): Promise<string> {
   const { pdfjsSource, workerSource } = await loadPdfJsSources();
-  return buildViewerHtml(fileSize, pdfjsSource, workerSource);
+  return buildViewerHtml(fileSize, name, pdfjsSource, workerSource);
 }
 
 /**
@@ -472,9 +475,10 @@ async function loadPdfJsSources(): Promise<{
   }
 }
 
-/** Serializes the bundled modules and range transport into a self-contained viewer. */
+/** Serializes the bundled modules and Base64 data receiver into a self-contained viewer. */
 function buildViewerHtml(
   fileSize: number,
+  name: string,
   pdfjsSource: string,
   workerSource: string,
 ): string {
@@ -486,7 +490,7 @@ function buildViewerHtml(
   const inlinePdfjsModule = exposeModuleExports(
     pdfjsSource,
     '__pdfjsLib',
-    ['GlobalWorkerOptions', 'PDFDataRangeTransport', 'getDocument'],
+    ['GlobalWorkerOptions', 'getDocument'],
   );
 
   return `<!doctype html>
@@ -498,12 +502,19 @@ function buildViewerHtml(
     html, body { margin: 0; min-height: 100%; background: #525659; }
     body { padding: 8px; overflow-x: hidden; }
     canvas { display: block; height: auto; max-width: 100%; margin: 8px auto; background: white; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+    #page-name { position: fixed; top: 12px; left: 50%; z-index: 10; max-width: calc(100% - 48px); overflow: hidden; transform: translateX(-50%); padding: 8px 12px; border-radius: 8px; background: rgba(23,35,59,.78); color: white; font: 700 15px sans-serif; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
   </style>
 </head>
 <body>
+  <div id="page-name"></div>
   <div id="root"></div>
   <script type="module">
     const send = (message) => window.ReactNativeWebView.postMessage(JSON.stringify(message));
+    const pageName = document.getElementById('page-name');
+    pageName.textContent = ${JSON.stringify(name).replace(/</g, '\\u003c')};
+    document.addEventListener('click', () => {
+      pageName.hidden = !pageName.hidden;
+    });
 
     try {
       {
@@ -515,31 +526,13 @@ function buildViewerHtml(
       const pdfjsLib = globalThis.__pdfjsLib;
       window.Worker = undefined;
 
-      let nextRangeRequestId = 0;
-      const pendingRangeRequests = new Set();
-      class NativeRangeTransport extends pdfjsLib.PDFDataRangeTransport {
-        requestDataRange(begin, end) {
-          const requestId = ++nextRangeRequestId;
-          pendingRangeRequests.add(requestId);
-          send({ type: 'range-request', requestId, begin, end });
-        }
-      }
-      const rangeTransport = new NativeRangeTransport(${fileSize}, null);
-      window.providePdfRange = (requestId, begin, base64) => {
-        if (!pendingRangeRequests.delete(requestId)) return;
-        const raw = atob(base64);
-        const bytes = new Uint8Array(raw.length);
-        for (let index = 0; index < raw.length; index++) {
-          bytes[index] = raw.charCodeAt(index);
-        }
-        rangeTransport.onDataRange(begin, bytes);
-      };
-
+      const pdfData = new Uint8Array(${fileSize});
+      let receivedBytes = 0;
+      let pdfLoading = false;
+      const loadPdf = async (data) => {
+        try {
       const pdf = await pdfjsLib.getDocument({
-        range: rangeTransport,
-        rangeChunkSize: 64 * 1024,
-        disableStream: true,
-        disableAutoFetch: true,
+        data,
         disableWorkerRendering: true,
         useWorkerFetch: false
       }).promise;
@@ -549,6 +542,12 @@ function buildViewerHtml(
       const firstPage = await pdf.getPage(1);
       const firstViewport = firstPage.getViewport({ scale: 1 });
       const pageSlots = [];
+      if (pdf.numPages === 1) {
+        root.style.minHeight = 'calc(100vh - 16px)';
+        root.style.display = 'flex';
+        root.style.alignItems = 'center';
+        root.style.justifyContent = 'center';
+      }
 
       for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
         const container = document.createElement('div');
@@ -661,6 +660,40 @@ function buildViewerHtml(
         window.addEventListener('resize', renderVisiblePages);
         renderVisiblePages();
       }
+        } catch (error) {
+          send({
+            type: 'error',
+            message: error && error.message ? error.message : String(error)
+          });
+        }
+      };
+
+      window.providePdfDataChunk = (begin, base64) => {
+        try {
+          if (!Number.isSafeInteger(begin) || begin !== receivedBytes) {
+            throw new Error('The PDF data transfer was out of order.');
+          }
+          const raw = atob(base64);
+          if (begin + raw.length > pdfData.length) {
+            throw new Error('The PDF data transfer exceeded the file size.');
+          }
+          for (let index = 0; index < raw.length; index++) {
+            pdfData[begin + index] = raw.charCodeAt(index);
+          }
+          receivedBytes += raw.length;
+          if (receivedBytes === pdfData.length && !pdfLoading) {
+            pdfLoading = true;
+            void loadPdf(pdfData);
+          }
+        } catch (error) {
+          send({
+            type: 'error',
+            message: error && error.message ? error.message : String(error)
+          });
+        }
+      };
+
+      send({ type: 'request-pdf-data' });
     } catch (error) {
       send({
         type: 'error',

@@ -97,6 +97,7 @@ export function useImageToPdf(
     setSavedFile(null);
     try {
       const scanned = await scanDocumentPages(images);
+      if (scanned === null) return 'failed';
       if (scanned.length > 0) {
         setImages((current) => [...current, ...scanned]);
       }

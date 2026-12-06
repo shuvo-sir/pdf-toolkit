@@ -113,7 +113,7 @@ export function ToolsScreen({
   ];
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
       <FlatList
         data={tools}
         numColumns={2}
