@@ -140,9 +140,13 @@ export function CompressScreen({
     }
     started.current = true;
     setProgress({ current: 0, total: pageCount });
-    const compression = compressPdfStrong(file.uri, (current, total) => {
-      setProgress({ current, total });
-    });
+    const compression = compressPdfStrong(
+      file.uri,
+      (current, total) => {
+        setProgress({ current, total });
+      },
+      file.sizeBytes,
+    );
     void compression
       .then((bytes) => {
         setResult({

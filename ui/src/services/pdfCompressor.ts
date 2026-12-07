@@ -3,14 +3,16 @@ import { base64ToBytes } from './binaryEncoding';
 import { readPdfBytes } from './pdfSplit';
 
 const MAX_STRONG_COMPRESSION_PAGES = 100;
+const STRONG_COMPRESSION_TIMEOUT_MS = 30 * 60 * 1000;
 
 interface StrongCompressionSession {
+  uri: string;
   resolve: (bytes: Uint8Array) => void;
   reject: (reason: Error) => void;
   onProgress: (current: number, total: number) => void;
   timeout: ReturnType<typeof setTimeout>;
   initialization: Promise<void>;
-  originalBytes?: Uint8Array;
+  originalSize?: number;
   output?: PDFDocument;
   totalPages?: number;
   nextPage: number;
@@ -49,6 +51,7 @@ export async function compressPdfSmart(uri: string): Promise<Uint8Array> {
 export function compressPdfStrong(
   uri: string,
   onProgress: (current: number, total: number) => void,
+  originalSize?: number,
 ): Promise<Uint8Array> {
   if (activeStrongCompression) {
     return Promise.reject(new Error('A PDF compression is already in progress.'));
@@ -62,6 +65,7 @@ export function compressPdfStrong(
   });
 
   const session: StrongCompressionSession = {
+    uri,
     resolve,
     reject,
     onProgress,
@@ -72,11 +76,15 @@ export function compressPdfStrong(
         session,
         new Error('Compression timed out. Try a smaller PDF.'),
       );
-    }, 10 * 60 * 1000),
+    }, STRONG_COMPRESSION_TIMEOUT_MS),
     initialization: Promise.resolve(),
   };
   activeStrongCompression = session;
-  session.initialization = initializeStrongCompression(session, uri);
+  session.initialization = initializeStrongCompression(
+    session,
+    uri,
+    originalSize,
+  );
   void session.initialization.catch((reason: unknown) => {
     failStrongCompression(session, explainCompressionError(reason));
   });
@@ -107,7 +115,7 @@ export async function handleStrongCompressionMessage(
 
     await session.initialization;
     if (activeStrongCompression !== session || session.settled) return false;
-    if (!session.output || !session.originalBytes) {
+    if (!session.output || session.originalSize === undefined) {
       throw new Error('The PDF compression engine is not ready.');
     }
     if (
@@ -147,8 +155,8 @@ export async function handleStrongCompressionMessage(
       addDefaultPage: false,
     });
     const result =
-      compressed.length > session.originalBytes.length
-        ? session.originalBytes
+      compressed.length > session.originalSize
+        ? await readPdfBytes(session.uri)
         : compressed;
     finishStrongCompression(session, result);
   } catch (reason) {
@@ -173,10 +181,13 @@ export function cancelPdfCompression(reason: Error): void {
 
 async function initializeStrongCompression(
   session: StrongCompressionSession,
-  uri: string,
+  _uri: string,
+  originalSize?: number,
 ): Promise<void> {
-  const originalBytes = await readPdfBytes(uri);
-  session.originalBytes = originalBytes;
+  if (!Number.isSafeInteger(originalSize) || (originalSize ?? 0) < 1) {
+    throw new Error('Could not determine the PDF file size.');
+  }
+  session.originalSize = originalSize;
   session.output = await PDFDocument.create({ updateMetadata: false });
   removeDocumentMetadata(session.output);
 }

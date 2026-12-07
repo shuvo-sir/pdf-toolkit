@@ -356,7 +356,7 @@ export async function buildPdfCompressionHtml(
       };
       reader.onerror = () => reject(reader.error || new Error('Could not read the encoded page image.'));
       reader.readAsDataURL(blob);
-    }, 'image/jpeg', 0.5);
+    }, 'image/jpeg', 0.55);
   });
 
   window.renderNextCompressionPage = async () => {
@@ -373,7 +373,13 @@ export async function buildPdfCompressionHtml(
       const pageViewport = page.getViewport({ scale: 1 });
       width = pageViewport.width;
       height = pageViewport.height;
-      const viewport = page.getViewport({ scale: 96 / 72 });
+      const maxDimension = 1600;
+      const renderScale = Math.min(
+        96 / 72,
+        maxDimension / pageViewport.width,
+        maxDimension / pageViewport.height
+      );
+      const viewport = page.getViewport({ scale: renderScale });
       canvas = document.createElement('canvas');
       canvas.width = Math.ceil(viewport.width);
       canvas.height = Math.ceil(viewport.height);
