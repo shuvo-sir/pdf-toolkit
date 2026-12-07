@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   pickImageFiles,
   type ImageInput,
@@ -23,6 +23,7 @@ export function useImageToPdf(
   projectLoadId?: number,
 ) {
   const createOperationActive = useRef(false);
+  const scanOperationActive = useRef(false);
   const [images, setImages] = useState<ImageInput[]>([]);
   const [pageSize, setPageSize] = useState<ScannerPageSize>('a4');
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
@@ -92,10 +93,19 @@ export function useImageToPdf(
     }
   }
 
-  async function scanDocuments(): Promise<'scanned' | 'cancelled' | 'failed'> {
-    if (isPicking || isScanning || isExporting || isLoadingProject) {
+  const scanDocuments = useCallback(async (): Promise<
+    'scanned' | 'cancelled' | 'failed'
+  > => {
+    if (
+      scanOperationActive.current ||
+      isPicking ||
+      isScanning ||
+      isExporting ||
+      isLoadingProject
+    ) {
       return 'failed';
     }
+    scanOperationActive.current = true;
     setIsScanning(true);
     setError(null);
     setNotice(null);
@@ -112,14 +122,24 @@ export function useImageToPdf(
       if (/cancel/i.test(message)) {
         setNotice('Document scanning was cancelled. No changes were made.');
         return 'cancelled';
+      } else if (
+        /scan.*already in progress|already.*scan.*in progress/i.test(message)
+      ) {
+        setError(
+          'A document scan is already open. Finish or cancel it before starting another scan.',
+        );
+        return 'failed';
       } else {
-        setError(toUserMessage(reason, 'Could not scan documents. Please try again.'));
+        setError(
+          toUserMessage(reason, 'Could not scan documents. Please try again.'),
+        );
         return 'failed';
       }
     } finally {
       setIsScanning(false);
+      scanOperationActive.current = false;
     }
-  }
+  }, [images, isExporting, isLoadingProject, isPicking, isScanning]);
 
   function moveImageTo(imageId: string, targetIndex: number): void {
     const fromIndex = images.findIndex((image) => image.id === imageId);
