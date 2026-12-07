@@ -12,7 +12,7 @@
       }
     },
     "android": {
-      "package": "com.shuvix.pdftoolkit",
+      "package": "com.shuvix.pdftoolkit_app",
       "icon": "./assets/icon.png",
       "blockedPermissions": [
         "android.permission.MANAGE_EXTERNAL_STORAGE",
