@@ -117,7 +117,7 @@ export function RootNavigator() {
         <Stack.Screen
           name="Settings"
           component={SettingsScreen}
-          options={{ headerShown: true, title: 'Settings' }}
+          options={{ headerShown: false }}
         />
         <Stack.Screen
           name="Merge"

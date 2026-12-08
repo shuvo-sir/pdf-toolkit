@@ -87,6 +87,21 @@ export function HomeScreen({
             <Text style={styles.appName}>PDF Toolkit</Text>
             <Text style={styles.subtitle}>Your documents, in one place</Text>
           </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Settings"
+            onPress={() => navigation.navigate('Settings')}
+            style={({ pressed }) => [
+              styles.settingsButton,
+              pressed && styles.pressedCard,
+            ]}
+          >
+            <MaterialCommunityIcons
+              name="cog-outline"
+              size={22}
+              color="#2457D6"
+            />
+          </Pressable>
         </View>
 
         <Pressable
@@ -229,6 +244,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 22,
+  },
+  settingsButton: {
+    width: 42,
+    height: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
   },
   appName: { color: '#17233B', fontSize: 27, fontWeight: '800' },
   subtitle: { color: '#687385', fontSize: 13, marginTop: 4 },

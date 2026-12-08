@@ -16,16 +16,20 @@ import {
   type ScannerPageSize,
 } from '../services/scannerProjects';
 import { deleteScannerPage } from '../services/scannerPageStorage';
+import { useSettings } from '../context/SettingsContext';
 
 /** Owns image selection, review edits, PDF generation, and save feedback. */
 export function useImageToPdf(
   projectId?: string,
   projectLoadId?: number,
 ) {
+  const { defaultPageSize, isLoaded: areSettingsLoaded } = useSettings();
   const createOperationActive = useRef(false);
   const scanOperationActive = useRef(false);
   const [images, setImages] = useState<ImageInput[]>([]);
-  const [pageSize, setPageSize] = useState<ScannerPageSize>('a4');
+  const [pageSize, setPageSize] = useState<ScannerPageSize>(() =>
+    toScannerPageSize(defaultPageSize),
+  );
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [projectName, setProjectName] = useState<string>('Document');
   const [isLoadingProject, setIsLoadingProject] = useState(false);
@@ -37,6 +41,17 @@ export function useImageToPdf(
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [savedFile, setSavedFile] = useState<SavedFile | null>(null);
+
+  useEffect(() => {
+    if (
+      !areSettingsLoaded ||
+      projectId ||
+      activeProjectId
+    ) {
+      return;
+    }
+    setPageSize(toScannerPageSize(defaultPageSize));
+  }, [activeProjectId, areSettingsLoaded, defaultPageSize, projectId]);
 
   useEffect(() => {
     if (!projectId) return;
@@ -84,6 +99,7 @@ export function useImageToPdf(
         setImages((current) => [...current, ...selected]);
         return true;
       }
+
       return false;
     } catch (reason) {
       setError(toGalleryError(reason));
@@ -291,7 +307,7 @@ export function useImageToPdf(
       }
     }
     setImages([]);
-    setPageSize('a4');
+    setPageSize(toScannerPageSize(defaultPageSize));
     setActiveProjectId(null);
     setProjectName('Document');
     setError(null);
@@ -340,6 +356,10 @@ export function useImageToPdf(
     createAndSave,
     reset,
   };
+}
+
+function toScannerPageSize(pageSize: 'A4' | 'Original'): ScannerPageSize {
+  return pageSize === 'A4' ? 'a4' : 'original';
 }
 
 function toGalleryError(reason: unknown): string {

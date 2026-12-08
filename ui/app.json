@@ -23,11 +23,7 @@
         "backgroundColor": "#2457D6",
         "foregroundImage": "./assets/icon.png"
       },
-      "predictiveBackGestureEnabled": false,
-      "queries": [
-        { "package": "com.google.android.gms" },
-        { "intent": { "action": "android.media.action.IMAGE_CAPTURE" } }
-      ]
+      "predictiveBackGestureEnabled": false
     },
     "web": { "favicon": "./assets/favicon.png" },
     "plugins": [

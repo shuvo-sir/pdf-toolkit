@@ -1,10 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { AnimatedSplash } from './src/components/AnimatedSplash';
+import { SettingsProvider, useSettings } from './src/context/SettingsContext';
 import { RootNavigator } from './src/navigation/RootNavigator';
-import { cleanupOrphanedFiles } from './src/services/storageCleanup';
+import {
+  cleanupOrphanedFiles,
+  deleteOldFiles,
+} from './src/services/storageCleanup';
 
 const launchStartTime = Date.now();
 
@@ -12,7 +16,17 @@ void SplashScreen.preventAutoHideAsync();
 
 /** Root component mounted by Expo's entry point. */
 export default function App() {
+  return (
+    <SettingsProvider>
+      <AppContent />
+    </SettingsProvider>
+  );
+}
+
+function AppContent() {
   const [isSplashVisible, setIsSplashVisible] = useState(true);
+  const { autoCleanupEnabled, isLoaded } = useSettings();
+  const autoCleanupChecked = useRef(false);
 
   useEffect(() => {
     void cleanupOrphanedFiles();
@@ -22,6 +36,16 @@ export default function App() {
       );
     });
   }, []);
+
+  useEffect(() => {
+    if (!isLoaded || autoCleanupChecked.current) return;
+    autoCleanupChecked.current = true;
+    if (autoCleanupEnabled) {
+      void deleteOldFiles(30).catch((error: unknown) => {
+        console.error('Could not remove old files.', error);
+      });
+    }
+  }, [autoCleanupEnabled, isLoaded]);
 
   return (
     <View style={{ flex: 1 }}>
