@@ -19,6 +19,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/build/MaterialCommunityIc
 import { useSettings } from '../context/SettingsContext';
 import type { AppSettings } from '../context/SettingsContext';
 import type { RootStackScreenProps } from '../navigation/RootNavigator';
+import { getAppThemeColors } from '../theme';
 
 type SettingsRowProps = {
   icon: ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -36,6 +37,7 @@ export function SettingsScreen({
   navigation,
 }: RootStackScreenProps<'Settings'>) {
   const [isPageSizeModalVisible, setIsPageSizeModalVisible] = useState(false);
+  const [isThemeModalVisible, setIsThemeModalVisible] = useState(false);
   const {
     hapticsEnabled,
     autoCleanupEnabled,
@@ -43,6 +45,7 @@ export function SettingsScreen({
     theme,
     updateSetting,
   } = useSettings();
+  const styles = createStyles(theme);
 
   const persistSetting = <Key extends keyof AppSettings,>(
     key: Key,
@@ -86,20 +89,12 @@ export function SettingsScreen({
   };
 
   const selectTheme = () => {
-    Alert.alert('App Theme', 'Choose your preferred theme.', [
-      { text: 'Light', onPress: () => persistSetting('theme', 'light') },
-      {
-        text: 'Dark',
-        onPress: () => {
-          persistSetting('theme', 'dark');
-          Alert.alert(
-            'App Theme',
-            'Dark mode will be available in the next update!',
-          );
-        },
-      },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
+    setIsThemeModalVisible(true);
+  };
+
+  const chooseTheme = (nextTheme: AppSettings['theme']) => {
+    persistSetting('theme', nextTheme);
+    setIsThemeModalVisible(false);
   };
 
   const selectPageSize = () => {
@@ -367,6 +362,118 @@ export function SettingsScreen({
           </Pressable>
         </Pressable>
       </Modal>
+
+      <Modal
+        visible={isThemeModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsThemeModalVisible(false)}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close theme picker"
+          onPress={() => setIsThemeModalVisible(false)}
+          style={styles.pageSizeBackdrop}
+        >
+          <Pressable
+            accessibilityViewIsModal
+            onPress={() => undefined}
+            style={styles.pageSizeSheet}
+          >
+            <View style={styles.sheetHandle} />
+            <Text style={styles.sheetTitle}>App Theme</Text>
+            <Text style={styles.sheetDescription}>
+              Choose the look that feels right for you.
+            </Text>
+
+            <View style={styles.themeOptions}>
+              {(['light', 'dark'] as AppSettings['theme'][]).map(
+                (nextTheme) => {
+                  const isSelected = theme === nextTheme;
+                  return (
+                    <Pressable
+                      key={nextTheme}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: isSelected }}
+                      onPress={() => chooseTheme(nextTheme)}
+                      style={({ pressed }) => [
+                        styles.themeCard,
+                        isSelected && styles.selectedThemeCard,
+                        pressed && styles.pageSizeCardPressed,
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.themePreview,
+                          nextTheme === 'dark' && styles.darkThemePreview,
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.themePreviewHeader,
+                            nextTheme === 'dark' &&
+                              styles.darkThemePreviewHeader,
+                          ]}
+                        />
+                        <View style={styles.themePreviewContent}>
+                          <View
+                            style={[
+                              styles.themePreviewLine,
+                              nextTheme === 'dark' &&
+                                styles.darkThemePreviewLine,
+                            ]}
+                          />
+                          <View
+                            style={[
+                              styles.themePreviewLine,
+                              styles.themePreviewLineShort,
+                              nextTheme === 'dark' &&
+                                styles.darkThemePreviewLine,
+                            ]}
+                          />
+                        </View>
+                      </View>
+                      <Text
+                        style={[
+                          styles.pageSizeCardTitle,
+                          isSelected && styles.selectedPageSizeCardTitle,
+                        ]}
+                      >
+                        {nextTheme === 'light' ? 'Light' : 'Dark'}
+                      </Text>
+                      <View
+                        style={[
+                          styles.checkCircle,
+                          isSelected && styles.selectedCheckCircle,
+                        ]}
+                      >
+                        {isSelected ? (
+                          <MaterialCommunityIcons
+                            name="check"
+                            size={15}
+                            color="#FFFFFF"
+                          />
+                        ) : null}
+                      </View>
+                    </Pressable>
+                  );
+                },
+              )}
+            </View>
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setIsThemeModalVisible(false)}
+              style={({ pressed }) => [
+                styles.sheetCancelButton,
+                pressed && styles.sheetCancelButtonPressed,
+              ]}
+            >
+              <Text style={styles.sheetCancelText}>Cancel</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -378,6 +485,9 @@ function SettingsSection({
   title: string;
   children: ReactNode;
 }) {
+  const { theme } = useSettings();
+  const styles = createStyles(theme);
+
   return (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>{title}</Text>
@@ -396,9 +506,13 @@ function SettingsRow({
   onSwitchChange,
   isLast = false,
 }: SettingsRowProps) {
+  const { theme } = useSettings();
+  const colors = getAppThemeColors(theme);
+  const styles = createStyles(theme);
+
   const content = (
     <>
-      <MaterialCommunityIcons name={icon} size={21} color="#2457D6" />
+      <MaterialCommunityIcons name={icon} size={21} color={colors.accent} />
       <View style={styles.rowText}>
         <Text style={styles.rowTitle}>{title}</Text>
         {subtitle ? <Text style={styles.rowSubtitle}>{subtitle}</Text> : null}
@@ -409,7 +523,7 @@ function SettingsRow({
           value={switchValue}
           onValueChange={onSwitchChange}
           trackColor={{ false: '#D8DEE9', true: '#AFC4FF' }}
-          thumbColor={switchValue ? '#2457D6' : '#FFFFFF'}
+          thumbColor={switchValue ? colors.accent : '#FFFFFF'}
         />
       ) : value ? (
         <Text style={styles.rowValue}>{value}</Text>
@@ -417,7 +531,7 @@ function SettingsRow({
         <MaterialCommunityIcons
           name="chevron-right"
           size={21}
-          color="#A1AABB"
+          color={colors.mutedText}
         />
       )}
     </>
@@ -444,8 +558,12 @@ function SettingsRow({
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#F6F8FC' },
+function createStyles(theme: AppSettings['theme']) {
+  const colors = getAppThemeColors(theme);
+  const dark = theme === 'dark';
+
+  return StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: colors.background },
   header: {
     height: 58,
     flexDirection: 'row',
@@ -458,16 +576,16 @@ const styles = StyleSheet.create({
     height: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderRadius: 14,
   },
-  headerTitle: { color: '#17233B', fontSize: 20, fontWeight: '800' },
+  headerTitle: { color: colors.text, fontSize: 20, fontWeight: '800' },
   headerSpacer: { width: 40 },
   scrollView: { flex: 1 },
   content: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 28 },
   section: { marginBottom: 21 },
   sectionTitle: {
-    color: '#687385',
+    color: colors.secondaryText,
     fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.4,
@@ -476,9 +594,9 @@ const styles = StyleSheet.create({
   },
   card: {
     overflow: 'hidden',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderRadius: 16,
-    shadowColor: '#17233B',
+    shadowColor: dark ? '#000000' : '#17233B',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
@@ -493,15 +611,15 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   rowText: { flex: 1 },
-  rowTitle: { color: '#17233B', fontSize: 14, fontWeight: '600' },
-  rowSubtitle: { color: '#8792A5', fontSize: 11, marginTop: 3 },
-  rowValue: { color: '#687385', fontSize: 13, fontWeight: '600' },
+  rowTitle: { color: colors.text, fontSize: 14, fontWeight: '600' },
+  rowSubtitle: { color: colors.mutedText, fontSize: 11, marginTop: 3 },
+  rowValue: { color: colors.secondaryText, fontSize: 13, fontWeight: '600' },
   divider: {
     height: StyleSheet.hairlineWidth,
-    backgroundColor: '#E8ECF3',
+    backgroundColor: colors.border,
     marginLeft: 49,
   },
-  rowPressed: { backgroundColor: '#F8FAFF' },
+  rowPressed: { backgroundColor: colors.pressed },
   pressed: { opacity: 0.72 },
   pageSizeBackdrop: {
     flex: 1,
@@ -509,7 +627,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(23, 35, 59, 0.42)',
   },
   pageSizeSheet: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingHorizontal: 20,
@@ -521,12 +639,12 @@ const styles = StyleSheet.create({
     width: 42,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#DCE2EC',
+    backgroundColor: colors.border,
     marginBottom: 16,
   },
-  sheetTitle: { color: '#17233B', fontSize: 21, fontWeight: '800' },
+  sheetTitle: { color: colors.text, fontSize: 21, fontWeight: '800' },
   sheetDescription: {
-    color: '#687385',
+    color: colors.secondaryText,
     fontSize: 13,
     marginTop: 5,
     marginBottom: 18,
@@ -538,9 +656,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 14,
     borderWidth: 1.5,
-    borderColor: '#E2E7F0',
+    borderColor: colors.border,
     borderRadius: 18,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     padding: 12,
   },
   selectedPageSizeCard: {
@@ -558,12 +676,12 @@ const styles = StyleSheet.create({
     width: 52,
     height: 74,
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: '#BCC7DA',
     borderRadius: 5,
     paddingTop: 12,
-    shadowColor: '#17233B',
+    shadowColor: dark ? '#000000' : '#17233B',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
     shadowRadius: 4,
@@ -594,9 +712,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAFD',
   },
   pageSizeCardText: { flex: 1 },
-  pageSizeCardTitle: { color: '#17233B', fontSize: 16, fontWeight: '800' },
-  selectedPageSizeCardTitle: { color: '#1C3F9B' },
-  pageSizeCardSubtitle: { color: '#687385', fontSize: 12, marginTop: 4 },
+  pageSizeCardTitle: { color: colors.text, fontSize: 16, fontWeight: '800' },
+  selectedPageSizeCardTitle: { color: colors.accent },
+  pageSizeCardSubtitle: { color: colors.secondaryText, fontSize: 12, marginTop: 4 },
   checkCircle: {
     width: 24,
     height: 24,
@@ -604,20 +722,61 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 12,
     borderWidth: 1.5,
-    borderColor: '#C8D1DE',
+    borderColor: colors.border,
   },
-  selectedCheckCircle: { borderColor: '#2457D6', backgroundColor: '#2457D6' },
+  selectedCheckCircle: { borderColor: colors.accent, backgroundColor: colors.accent },
   sheetCancelButton: {
     height: 48,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 12,
     borderRadius: 14,
-    backgroundColor: '#F2F5FA',
+    backgroundColor: colors.surfaceRaised,
   },
-  sheetCancelButtonPressed: { backgroundColor: '#E8EDF5' },
-  sheetCancelText: { color: '#596579', fontSize: 14, fontWeight: '700' },
+  sheetCancelButtonPressed: { backgroundColor: colors.pressed },
+  sheetCancelText: { color: colors.secondaryText, fontSize: 14, fontWeight: '700' },
+  themeOptions: { gap: 10 },
+  themeCard: {
+    minHeight: 82,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    borderRadius: 16,
+    backgroundColor: colors.surface,
+    padding: 12,
+  },
+  selectedThemeCard: {
+    borderColor: colors.accent,
+    backgroundColor: colors.accentSurface,
+  },
+  themePreview: {
+    width: 76,
+    height: 54,
+    overflow: 'hidden',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#D5DBE6',
+    backgroundColor: '#F6F8FC',
+  },
+  darkThemePreview: {
+    borderColor: '#36455D',
+    backgroundColor: '#0D1422',
+  },
+  themePreviewHeader: { height: 15, backgroundColor: '#FFFFFF' },
+  darkThemePreviewHeader: { backgroundColor: '#151F30' },
+  themePreviewContent: { padding: 7, gap: 5 },
+  themePreviewLine: {
+    width: 43,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#AAB7CA',
+  },
+  themePreviewLineShort: { width: 28 },
+  darkThemePreviewLine: { backgroundColor: '#7586A0' },
   footer: { alignItems: 'center', paddingTop: 5, paddingBottom: 8 },
-  footerTitle: { color: '#687385', fontSize: 14, fontWeight: '700' },
-  footerSubtitle: { color: '#A1AABB', fontSize: 11, marginTop: 5 },
+  footerTitle: { color: colors.secondaryText, fontSize: 14, fontWeight: '700' },
+  footerSubtitle: { color: colors.mutedText, fontSize: 11, marginTop: 5 },
 });
+}

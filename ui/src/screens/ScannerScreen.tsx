@@ -3,12 +3,18 @@ import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ImageToPdfPanel } from './ImageToPdfPanel';
 import type { RootStackScreenProps } from '../navigation/RootNavigator';
+import { useSettings } from '../context/SettingsContext';
+import { getAppThemeColors } from '../theme';
 
 /** Hosts the scanner panel as a focused stack screen. */
 export function ScannerScreen({
   navigation,
   route,
 }: RootStackScreenProps<'Scanner'>) {
+  const { theme } = useSettings();
+  const styles = StyleSheet.create({
+    screen: { flex: 1, backgroundColor: getAppThemeColors(theme).background },
+  });
   const handleBusyChange = useCallback(
     (isBusy: boolean) => {
       navigation.setOptions({
@@ -53,7 +59,3 @@ export function ScannerScreen({
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F6F8FC' },
-});

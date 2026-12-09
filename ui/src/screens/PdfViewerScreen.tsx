@@ -14,6 +14,8 @@ import type { RootStackScreenProps } from '../navigation/RootNavigator';
 import { ActionButton } from '../components/ActionButton';
 import { openSavedFile, preparePdfForViewer } from '../services/localFiles';
 import { buildPdfViewerHtml } from '../services/pdfViewer';
+import { useSettings } from '../context/SettingsContext';
+import { getAppThemeColors } from '../theme';
 
 const BASE64_TRANSFER_CHUNK_SIZE = 512 * 1024;
 
@@ -21,6 +23,8 @@ const BASE64_TRANSFER_CHUNK_SIZE = 512 * 1024;
 export function PdfViewerScreen({
   route,
 }: RootStackScreenProps<'PdfViewer'>) {
+  const { theme } = useSettings();
+  const styles = createStyles(theme);
   const { uri, name } = route.params;
   const [html, setHtml] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -263,8 +267,11 @@ export function PdfViewerScreen({
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F6F8FC' },
+function createStyles(theme: 'light' | 'dark') {
+  const colors = getAppThemeColors(theme);
+
+  return StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
   webView: { flex: 1, backgroundColor: '#525659' },
   overlay: {
     position: 'absolute',
@@ -274,9 +281,9 @@ const styles = StyleSheet.create({
     top: 0,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#F6F8FC',
+    backgroundColor: colors.background,
   },
-  statusText: { color: '#596579', fontSize: 14, marginTop: 12 },
+  statusText: { color: colors.secondaryText, fontSize: 14, marginTop: 12 },
   messagePanel: {
     position: 'absolute',
     left: 0,
@@ -286,17 +293,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
-    backgroundColor: '#F6F8FC',
+    backgroundColor: colors.background,
   },
   messageTitle: {
-    color: '#17233B',
+    color: colors.text,
     fontSize: 19,
     fontWeight: '700',
     textAlign: 'center',
     marginTop: 14,
   },
   messageBody: {
-    color: '#596579',
+    color: colors.secondaryText,
     fontSize: 14,
     lineHeight: 21,
     textAlign: 'center',
@@ -304,3 +311,4 @@ const styles = StyleSheet.create({
   },
   buttons: { width: '100%', gap: 10, marginTop: 22 },
 });
+}

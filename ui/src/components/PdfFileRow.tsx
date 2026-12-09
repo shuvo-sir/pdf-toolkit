@@ -1,5 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { PdfInput } from '@pdf-toolkit/shared';
+import { useSettings } from '../context/SettingsContext';
+import { getAppThemeColors } from '../theme';
 
 interface PdfFileRowProps {
   file: PdfInput;
@@ -19,6 +21,9 @@ export function PdfFileRow({
   onMove,
   onRemove,
 }: PdfFileRowProps) {
+  const { theme } = useSettings();
+  const styles = createStyles(theme);
+
   return (
     <View style={styles.row}>
       <View style={styles.details}>
@@ -63,6 +68,9 @@ function MoveButton({
   disabled: boolean;
   onPress: () => void;
 }) {
+  const { theme } = useSettings();
+  const styles = createStyles(theme);
+
   return (
     <Pressable
       accessibilityLabel={label}
@@ -81,18 +89,21 @@ function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-const styles = StyleSheet.create({
+function createStyles(theme: 'light' | 'dark') {
+  const colors = getAppThemeColors(theme);
+
+  return StyleSheet.create({
   row: {
     minHeight: 72,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#DDE2EA',
+    borderBottomColor: colors.border,
   },
   details: { flex: 1, paddingRight: 8 },
-  name: { color: '#1B2430', fontSize: 15, fontWeight: '600' },
-  size: { color: '#687385', fontSize: 12, marginTop: 4 },
+  name: { color: colors.text, fontSize: 15, fontWeight: '600' },
+  size: { color: colors.secondaryText, fontSize: 12, marginTop: 4 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   move: {
     width: 36,
@@ -110,3 +121,4 @@ const styles = StyleSheet.create({
   removeText: { color: '#B3261E', fontSize: 25 },
   disabled: { opacity: 0.35 },
 });
+}

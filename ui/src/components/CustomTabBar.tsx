@@ -2,6 +2,8 @@ import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { Dimensions, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSettings } from '../context/SettingsContext';
+import { getAppThemeColors } from '../theme';
 
 const BAR_WIDTH = Dimensions.get('window').width - 40;
 const BAR_HEIGHT = 55;
@@ -13,6 +15,8 @@ export function CustomTabBar({
   navigation,
 }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const { theme } = useSettings();
+  const colors = getAppThemeColors(theme);
   const padding = 30;
   const innerWidth = BAR_WIDTH - padding * 2;
   const centerX =
@@ -42,12 +46,12 @@ export function CustomTabBar({
         viewBox={`0 0 ${BAR_WIDTH} ${BAR_HEIGHT}`}
         style={styles.background}
       >
-        <Path d={svgPath} fill="white" />
+        <Path d={svgPath} fill={colors.surface} />
       </Svg>
       {state.routes.map((route, index) => {
         const { options } = descriptors[route.key];
         const isFocused = state.index === index;
-        const color = isFocused ? '#2457D6' : '#8792A5';
+        const color = isFocused ? colors.accent : colors.mutedText;
         const icon = options.tabBarIcon?.({
           focused: isFocused,
           color,
@@ -72,7 +76,17 @@ export function CustomTabBar({
             }}
           >
             {isFocused ? (
-              <View style={styles.activeIconContainer}>{icon}</View>
+              <View
+                style={[
+                  styles.activeIconContainer,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.background,
+                  },
+                ]}
+              >
+                {icon}
+              </View>
             ) : (
               icon
             )}

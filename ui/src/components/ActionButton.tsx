@@ -1,4 +1,6 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
+import { useSettings } from '../context/SettingsContext';
+import { getAppThemeColors } from '../theme';
 
 interface ActionButtonProps {
   title: string;
@@ -14,6 +16,9 @@ export function ActionButton({
   disabled = false,
   secondary = false,
 }: ActionButtonProps) {
+  const { theme } = useSettings();
+  const styles = createStyles(theme);
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -34,7 +39,10 @@ export function ActionButton({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(theme: 'light' | 'dark') {
+  const colors = getAppThemeColors(theme);
+
+  return StyleSheet.create({
   button: {
     minHeight: 48,
     borderRadius: 12,
@@ -43,9 +51,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   primary: { backgroundColor: '#2457D6' },
-  secondary: { backgroundColor: '#E8EEFC' },
+  secondary: { backgroundColor: colors.accentSurface },
   disabled: { opacity: 0.45 },
   pressed: { opacity: 0.78 },
   label: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
-  secondaryLabel: { color: '#1C3F9B' },
+  secondaryLabel: { color: colors.accent },
 });
+}

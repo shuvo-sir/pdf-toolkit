@@ -28,6 +28,8 @@ import {
 } from '../services/localFiles';
 import { readPdfBase64 } from '../services/pdfSplit';
 import { buildPdfCompressionHtml } from '../services/pdfViewer';
+import { useSettings } from '../context/SettingsContext';
+import { getAppThemeColors } from '../theme';
 
 type CompressionMode = 'smart' | 'strong';
 
@@ -42,6 +44,9 @@ interface CompressionResult {
 export function CompressScreen({
   navigation,
 }: RootStackScreenProps<'Compress'>) {
+  const { theme } = useSettings();
+  const colors = getAppThemeColors(theme);
+  const styles = createStyles(theme);
   const compressionOperationActive = useRef(false);
   const renderer = useRef<{
     injectJavaScript: (script: string) => void;
@@ -302,7 +307,7 @@ export function CompressScreen({
             />
           </View>
           {progress.total === 0 ? (
-            <ActivityIndicator color="#2457D6" style={styles.spinner} />
+            <ActivityIndicator color={colors.accent} style={styles.spinner} />
           ) : null}
           {rendererHtml ? (
             <WebView
@@ -489,6 +494,10 @@ function OptionCard({
   selected,
   onPress,
 }: OptionCardProps) {
+  const { theme } = useSettings();
+  const colors = getAppThemeColors(theme);
+  const styles = createStyles(theme);
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -500,7 +509,7 @@ function OptionCard({
         <MaterialCommunityIcons
           name={icon}
           size={25}
-          color={selected ? '#2457D6' : '#687385'}
+          color={selected ? colors.accent : colors.secondaryText}
         />
       </View>
       <View style={styles.optionText}>
@@ -510,7 +519,7 @@ function OptionCard({
       <MaterialCommunityIcons
         name={selected ? 'check-circle' : 'circle-outline'}
         size={23}
-        color={selected ? '#2457D6' : '#A0A8B5'}
+        color={selected ? colors.accent : colors.mutedText}
       />
     </Pressable>
   );
@@ -528,7 +537,7 @@ function toMessage(reason: unknown): string {
     : 'Could not compress this PDF. Try another file.';
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#F6F8FC' },
   content: { padding: 20, paddingBottom: 36 },
   title: { color: '#17233B', fontSize: 28, fontWeight: '800', marginBottom: 8 },
@@ -685,3 +694,54 @@ const styles = StyleSheet.create({
   filesLink: { alignItems: 'center', padding: 14 },
   filesLinkText: { color: '#2457D6', fontSize: 14, fontWeight: '700' },
 });
+
+function createStyles(theme: 'light' | 'dark') {
+  const colors = getAppThemeColors(theme);
+
+  return {
+    ...baseStyles,
+    safeArea: [baseStyles.safeArea, { backgroundColor: colors.background }],
+    title: [baseStyles.title, { color: colors.text }],
+    description: [baseStyles.description, { color: colors.secondaryText }],
+    fileCard: [baseStyles.fileCard, { backgroundColor: colors.surface }],
+    fileIcon: [baseStyles.fileIcon, { backgroundColor: colors.accentSurface }],
+    fileName: [baseStyles.fileName, { color: colors.text }],
+    fileSize: [baseStyles.fileSize, { color: colors.secondaryText }],
+    sectionTitle: [baseStyles.sectionTitle, { color: colors.text }],
+    optionCard: [baseStyles.optionCard, { backgroundColor: colors.surface }],
+    optionCardSelected: [
+      baseStyles.optionCardSelected,
+      { borderColor: colors.accent, backgroundColor: colors.accentSurface },
+    ],
+    optionIcon: [
+      baseStyles.optionIcon,
+      { backgroundColor: colors.surfaceRaised },
+    ],
+    optionIconSelected: [
+      baseStyles.optionIconSelected,
+      { backgroundColor: colors.accentSurface },
+    ],
+    optionTitle: [baseStyles.optionTitle, { color: colors.text }],
+    optionSubtitle: [baseStyles.optionSubtitle, { color: colors.secondaryText }],
+    progressIcon: [
+      baseStyles.progressIcon,
+      { backgroundColor: colors.accentSurface },
+    ],
+    progressTitle: [baseStyles.progressTitle, { color: colors.text }],
+    progressDescription: [
+      baseStyles.progressDescription,
+      { color: colors.secondaryText },
+    ],
+    progressTrack: [
+      baseStyles.progressTrack,
+      { backgroundColor: colors.border },
+    ],
+    comparison: [baseStyles.comparison, { backgroundColor: colors.surface }],
+    comparisonLabel: [
+      baseStyles.comparisonLabel,
+      { color: colors.secondaryText },
+    ],
+    comparisonValue: [baseStyles.comparisonValue, { color: colors.text }],
+    filesLinkText: [baseStyles.filesLinkText, { color: colors.accent }],
+  };
+}

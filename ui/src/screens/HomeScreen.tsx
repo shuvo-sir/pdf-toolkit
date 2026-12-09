@@ -14,11 +14,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from '@expo/vector-icons/build/MaterialCommunityIcons';
 import type { RootTabScreenProps } from '../navigation/RootNavigator';
 import { listSavedFiles, type SavedFile } from '../services/localFiles';
+import { useSettings } from '../context/SettingsContext';
+import { getAppThemeColors } from '../theme';
 
 /** Provides scan entry, recent PDFs, and shortcuts to common tools. */
 export function HomeScreen({
   navigation,
 }: RootTabScreenProps<'Home'>) {
+  const { theme } = useSettings();
+  const colors = getAppThemeColors(theme);
+  const styles = createStyles(theme);
   const [recentPdfs, setRecentPdfs] = useState<SavedFile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -99,7 +104,7 @@ export function HomeScreen({
             <MaterialCommunityIcons
               name="cog-outline"
               size={22}
-              color="#2457D6"
+              color={colors.accent}
             />
           </Pressable>
         </View>
@@ -145,7 +150,7 @@ export function HomeScreen({
         {isLoading ? (
           <ActivityIndicator
             style={styles.recentLoading}
-            color="#2457D6"
+            color={colors.accent}
           />
         ) : recentPdfs.length > 0 ? (
           <FlatList
@@ -188,7 +193,7 @@ export function HomeScreen({
             <MaterialCommunityIcons
               name="file-outline"
               size={26}
-              color="#8792A5"
+              color={colors.mutedText}
             />
             <Text style={styles.emptyRecentText}>No recent files</Text>
           </View>
@@ -209,7 +214,7 @@ export function HomeScreen({
               <MaterialCommunityIcons
                 name={tool.icon}
                 size={27}
-                color="#2457D6"
+                color={colors.accent}
               />
               <Text style={styles.quickLabel}>{tool.title}</Text>
             </Pressable>
@@ -218,7 +223,7 @@ export function HomeScreen({
         <Text
           style={{
             textAlign: 'center',
-            color: '#8792A5',
+            color: colors.mutedText,
             fontSize: 12,
             marginTop: 20,
           }}
@@ -235,8 +240,12 @@ function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#F6F8FC' },
+function createStyles(theme: 'light' | 'dark') {
+  const colors = getAppThemeColors(theme);
+  const dark = theme === 'dark';
+
+  return StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: colors.background },
   scrollView: { flex: 1 },
   content: { padding: 20, paddingBottom: 40 },
   header: {
@@ -250,11 +259,11 @@ const styles = StyleSheet.create({
     height: 42,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderRadius: 14,
   },
-  appName: { color: '#17233B', fontSize: 27, fontWeight: '800' },
-  subtitle: { color: '#687385', fontSize: 13, marginTop: 4 },
+  appName: { color: colors.text, fontSize: 27, fontWeight: '800' },
+  subtitle: { color: colors.secondaryText, fontSize: 13, marginTop: 4 },
   scanCard: {
     minHeight: 104,
     flexDirection: 'row',
@@ -262,7 +271,7 @@ const styles = StyleSheet.create({
     padding: 18,
     backgroundColor: '#2457D6',
     borderRadius: 16,
-    shadowColor: '#173A91',
+    shadowColor: dark ? '#000000' : '#173A91',
     shadowOffset: { width: 0, height: 5 },
     shadowOpacity: 0.18,
     shadowRadius: 10,
@@ -286,9 +295,9 @@ const styles = StyleSheet.create({
     marginTop: 26,
     marginBottom: 12,
   },
-  sectionTitle: { color: '#17233B', fontSize: 18, fontWeight: '800' },
+  sectionTitle: { color: colors.text, fontSize: 18, fontWeight: '800' },
   seeAllButton: { paddingVertical: 6, paddingHorizontal: 4 },
-  seeAllText: { color: '#2457D6', fontSize: 13, fontWeight: '700' },
+  seeAllText: { color: colors.accent, fontSize: 13, fontWeight: '700' },
   recentLoading: { height: 106 },
   recentList: { gap: 10, paddingRight: 20 },
   recentCard: {
@@ -296,26 +305,26 @@ const styles = StyleSheet.create({
     minHeight: 106,
     justifyContent: 'center',
     padding: 14,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderRadius: 12,
   },
   recentName: {
-    color: '#17233B',
+    color: colors.text,
     fontSize: 13,
     fontWeight: '700',
     marginTop: 7,
   },
-  recentDate: { color: '#687385', fontSize: 11, marginTop: 4 },
+  recentDate: { color: colors.secondaryText, fontSize: 11, marginTop: 4 },
   emptyRecent: {
     minHeight: 106,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderRadius: 12,
   },
-  emptyRecentText: { color: '#687385', fontSize: 13 },
+  emptyRecentText: { color: colors.secondaryText, fontSize: 13 },
   quickTitle: { marginTop: 26, marginBottom: 12 },
   quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   quickCard: {
@@ -327,10 +336,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: 14,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderRadius: 12,
   },
-  quickLabel: { flexShrink: 1, color: '#17233B', fontSize: 13, fontWeight: '700' },
+  quickLabel: { flexShrink: 1, color: colors.text, fontSize: 13, fontWeight: '700' },
   pressed: { opacity: 0.88 },
-  pressedCard: { opacity: 0.72 },
+  pressedCard: { backgroundColor: colors.pressed },
 });
+}

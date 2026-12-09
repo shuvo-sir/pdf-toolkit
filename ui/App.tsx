@@ -25,7 +25,7 @@ export default function App() {
 
 function AppContent() {
   const [isSplashVisible, setIsSplashVisible] = useState(true);
-  const { autoCleanupEnabled, isLoaded } = useSettings();
+  const { autoCleanupEnabled, isLoaded, theme } = useSettings();
   const autoCleanupChecked = useRef(false);
 
   useEffect(() => {
@@ -49,7 +49,7 @@ function AppContent() {
 
   return (
     <View style={{ flex: 1 }}>
-      <StatusBar style="dark" />
+      <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
       <RootNavigator />
       {isSplashVisible && (
         <AnimatedSplash onAnimationFinish={() => setIsSplashVisible(false)} />

@@ -9,11 +9,15 @@ import {
 import MaterialCommunityIcons from '@expo/vector-icons/build/MaterialCommunityIcons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { RootStackScreenProps } from '../navigation/RootNavigator';
+import { useSettings } from '../context/SettingsContext';
+import { getAppThemeColors } from '../theme';
 
 /** Displays a saved image fitted to the available screen space. */
 export function ImageViewerScreen({
   route,
 }: RootStackScreenProps<'ImageViewer'>) {
+  const { theme } = useSettings();
+  const styles = createStyles(theme);
   const { uri, name } = route.params;
   const [error, setError] = useState(false);
   const [showPageName, setShowPageName] = useState(true);
@@ -166,8 +170,11 @@ export function ImageViewerScreen({
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F6F8FC' },
+function createStyles(theme: 'light' | 'dark') {
+  const colors = getAppThemeColors(theme);
+
+  return StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
   pageNameContainer: {
     position: 'absolute',
     top: 14,
@@ -196,9 +203,10 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   errorText: {
-    color: '#596579',
+    color: colors.secondaryText,
     fontSize: 15,
     textAlign: 'center',
     marginTop: 12,
   },
 });
+}

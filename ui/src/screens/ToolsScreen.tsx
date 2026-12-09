@@ -9,6 +9,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from '@expo/vector-icons/build/MaterialCommunityIcons';
 import type { ComponentProps } from 'react';
 import type { RootTabScreenProps } from '../navigation/RootNavigator';
+import { useSettings } from '../context/SettingsContext';
+import { getAppThemeColors } from '../theme';
 
 type ToolRoute =
   | 'Scanner'
@@ -37,6 +39,10 @@ type ToolCardProps = {
 
 /** Provides one navigable tool tile in the tools grid. */
 function ToolCard({ icon, title, route, navigation }: ToolCardProps) {
+  const { theme } = useSettings();
+  const colors = getAppThemeColors(theme);
+  const styles = createStyles(theme);
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -45,13 +51,13 @@ function ToolCard({ icon, title, route, navigation }: ToolCardProps) {
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       <View style={styles.iconBox}>
-        <MaterialCommunityIcons name={icon} size={27} color="#2457D6" />
+        <MaterialCommunityIcons name={icon} size={27} color={colors.accent} />
       </View>
       <Text style={styles.toolTitle}>{title}</Text>
       <MaterialCommunityIcons
         name="chevron-right"
         size={21}
-        color="#8792A5"
+        color={colors.mutedText}
       />
     </Pressable>
   );
@@ -61,6 +67,8 @@ function ToolCard({ icon, title, route, navigation }: ToolCardProps) {
 export function ToolsScreen({
   navigation,
 }: RootTabScreenProps<'Tools'>) {
+  const { theme } = useSettings();
+  const styles = createStyles(theme);
   const tools: Tool[] = [
     {
       id: 'scanner',
@@ -141,19 +149,22 @@ export function ToolsScreen({
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#F6F8FC' },
+function createStyles(theme: 'light' | 'dark') {
+  const colors = getAppThemeColors(theme);
+
+  return StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: colors.background },
   list: { padding: 18, paddingBottom: 28 },
   heading: { marginBottom: 18 },
-  title: { color: '#17233B', fontSize: 27, fontWeight: '800' },
-  description: { color: '#687385', fontSize: 14, marginTop: 5 },
+  title: { color: colors.text, fontSize: 27, fontWeight: '800' },
+  description: { color: colors.secondaryText, fontSize: 14, marginTop: 5 },
   row: { gap: 12, marginBottom: 12 },
   card: {
     flex: 1,
     minHeight: 128,
     justifyContent: 'space-between',
     padding: 14,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderRadius: 14,
   },
   iconBox: {
@@ -161,15 +172,16 @@ const styles = StyleSheet.create({
     height: 46,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#EEF3FF',
+    backgroundColor: colors.accentSurface,
     borderRadius: 12,
   },
   toolTitle: {
     flex: 1,
-    color: '#17233B',
+    color: colors.text,
     fontSize: 14,
     fontWeight: '700',
     marginTop: 12,
   },
   pressed: { opacity: 0.72 },
 });
+}

@@ -27,11 +27,16 @@ import {
   type ScannerProjectSummary,
 } from '../services/scannerProjects';
 import type { RootTabScreenProps } from '../navigation/RootNavigator';
+import { useSettings } from '../context/SettingsContext';
+import { getAppThemeColors } from '../theme';
 
 /** Shows saved PDFs and images with their open, share, and delete actions. */
 export function FilesScreen({
   navigation,
 }: RootTabScreenProps<'Files'>) {
+  const { theme } = useSettings();
+  const colors = getAppThemeColors(theme);
+  const styles = createStyles(theme);
   const [files, setFiles] = useState<SavedFile[]>([]);
   const [recentDocuments, setRecentDocuments] = useState<ScannerProjectSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -357,7 +362,7 @@ export function FilesScreen({
             <RefreshControl
               refreshing={refreshing}
               onRefresh={() => void refreshFiles(true)}
-              tintColor="#2457D6"
+              tintColor={colors.accent}
             />
           }
           renderItem={({ item }) => (
@@ -443,8 +448,11 @@ function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F6F8FC' },
+function createStyles(theme: 'light' | 'dark') {
+  const colors = getAppThemeColors(theme);
+
+  return StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
   heading: {
     paddingHorizontal: 20,
     paddingTop: 18,
@@ -453,12 +461,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   headingText: { flex: 1 },
-  title: { color: '#17233B', fontSize: 25, fontWeight: '800' },
-  summary: { color: '#687385', fontSize: 13, marginTop: 4 },
-  location: { color: '#687385', fontSize: 11, marginLeft: 8 },
+  title: { color: colors.text, fontSize: 25, fontWeight: '800' },
+  summary: { color: colors.secondaryText, fontSize: 13, marginTop: 4 },
+  location: { color: colors.secondaryText, fontSize: 11, marginLeft: 8 },
   loading: { marginTop: 48 },
   selectionPanel: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     marginHorizontal: 16,
     marginBottom: 10,
     padding: 12,
@@ -469,7 +477,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 10,
   },
-  selectionCount: { flex: 1, color: '#17233B', fontSize: 14, fontWeight: '700' },
+  selectionCount: { flex: 1, color: colors.text, fontSize: 14, fontWeight: '700' },
   selectionTextButton: { paddingHorizontal: 8, paddingVertical: 5 },
   selectionText: { color: '#2457D6', fontSize: 13, fontWeight: '600' },
   openAnotherButton: {
@@ -478,7 +486,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#F3F5F9',
+    backgroundColor: colors.surfaceRaised,
     borderRadius: 12,
     marginBottom: 8,
   },
@@ -488,20 +496,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 32,
   },
-  emptyText: { color: '#687385', fontSize: 15, textAlign: 'center', marginTop: 14 },
+  emptyText: { color: colors.secondaryText, fontSize: 15, textAlign: 'center', marginTop: 14 },
   list: { paddingHorizontal: 16, paddingBottom: 60 },
   recentSection: { marginBottom: 12 },
   recentTitle: {
-    color: '#17233B',
+    color: colors.text,
     fontSize: 18,
     fontWeight: '700',
     marginBottom: 4,
   },
-  recentDescription: { color: '#687385', fontSize: 12, marginBottom: 10 },
+  recentDescription: { color: colors.secondaryText, fontSize: 12, marginBottom: 10 },
   recentRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderRadius: 12,
     marginBottom: 8,
   },
@@ -521,16 +529,16 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderRadius: 12,
     padding: 14,
     marginBottom: 10,
   },
-  selectedRow: { backgroundColor: '#E8EEFF' },
+  selectedRow: { backgroundColor: colors.accentSurface },
   pressed: { opacity: 0.75 },
   fileDetails: { flex: 1, marginLeft: 12 },
-  fileName: { color: '#17233B', fontSize: 14, fontWeight: '700' },
-  fileMetadata: { color: '#687385', fontSize: 12, marginTop: 5 },
+  fileName: { color: colors.text, fontSize: 14, fontWeight: '700' },
+  fileMetadata: { color: colors.secondaryText, fontSize: 12, marginTop: 5 },
   actionRow: { flexDirection: 'row', gap: 8 },
   actionButton: {
     flex: 1,
@@ -539,9 +547,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: '#F3F5F9',
+    backgroundColor: colors.surfaceRaised,
     borderRadius: 12,
   },
   actionLabel: { color: '#2457D6', fontSize: 13, fontWeight: '700' },
   deleteLabel: { color: '#DC2626' },
 });
+}

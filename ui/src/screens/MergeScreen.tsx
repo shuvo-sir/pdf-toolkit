@@ -10,11 +10,16 @@ import { ActionButton } from '../components/ActionButton';
 import { PdfFileRow } from '../components/PdfFileRow';
 import { useMergePdf } from '../hooks/useMergePdf';
 import type { RootStackScreenProps } from '../navigation/RootNavigator';
+import { useSettings } from '../context/SettingsContext';
+import { getAppThemeColors } from '../theme';
 
 /** Provides the focused PDF merge workflow. */
 export function MergeScreen({
   navigation,
 }: RootStackScreenProps<'Merge'>) {
+  const { theme } = useSettings();
+  const colors = getAppThemeColors(theme);
+  const styles = createStyles(theme);
   const {
     files,
     isBusy,
@@ -112,7 +117,7 @@ export function MergeScreen({
         )}
         {isMerging ? (
           <View style={styles.loading}>
-            <ActivityIndicator color="#2457D6" />
+            <ActivityIndicator color={colors.accent} />
             <Text style={styles.loadingText}>Processing PDFs on device…</Text>
           </View>
         ) : null}
@@ -121,11 +126,14 @@ export function MergeScreen({
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#F6F8FC' },
+function createStyles(theme: 'light' | 'dark') {
+  const colors = getAppThemeColors(theme);
+
+  return StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: colors.background },
   content: { padding: 20, paddingBottom: 36 },
-  title: { color: '#17233B', fontSize: 28, fontWeight: '800', marginBottom: 8 },
-  description: { color: '#596579', fontSize: 15, lineHeight: 22, marginBottom: 16 },
+  title: { color: colors.text, fontSize: 28, fontWeight: '800', marginBottom: 8 },
+  description: { color: colors.secondaryText, fontSize: 15, lineHeight: 22, marginBottom: 16 },
   privacy: {
     padding: 12,
     backgroundColor: '#E9F4ED',
@@ -140,19 +148,19 @@ const styles = StyleSheet.create({
     marginTop: 24,
     marginBottom: 10,
   },
-  listTitle: { color: '#17233B', fontSize: 17, fontWeight: '700' },
-  fileCount: { color: '#687385', fontSize: 14 },
+  listTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
+  fileCount: { color: colors.secondaryText, fontSize: 14 },
   empty: {
     minHeight: 84,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderRadius: 12,
     marginBottom: 20,
   },
-  emptyText: { color: '#687385', fontSize: 14 },
+  emptyText: { color: colors.secondaryText, fontSize: 14 },
   list: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderRadius: 12,
     overflow: 'hidden',
     marginBottom: 20,
@@ -185,5 +193,6 @@ const styles = StyleSheet.create({
     gap: 10,
     marginTop: 14,
   },
-  loadingText: { color: '#596579', fontSize: 13 },
+  loadingText: { color: colors.secondaryText, fontSize: 13 },
 });
+}

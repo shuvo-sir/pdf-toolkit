@@ -7,6 +7,8 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from '@expo/vector-icons/build/MaterialCommunityIcons';
 import { CustomTabBar } from '../components/CustomTabBar';
+import { useSettings } from '../context/SettingsContext';
+import { getAppThemeColors } from '../theme';
 import { FilesScreen } from '../screens/FilesScreen';
 import { CompressScreen } from '../screens/CompressScreen';
 import { HomeScreen } from '../screens/HomeScreen';
@@ -59,13 +61,16 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 /** Provides persistent navigation between the app's three primary sections. */
 function MainTabs() {
+  const { theme } = useSettings();
+  const colors = getAppThemeColors(theme);
+
   return (
     <Tabs.Navigator
       tabBar={(props) => <CustomTabBar {...props} />}
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: '#2457D6',
-        tabBarInactiveTintColor: '#8792A5',
+        tabBarActiveTintColor: colors.accent,
+        tabBarInactiveTintColor: colors.mutedText,
         tabBarIcon: ({ color, size }) => (
           <MaterialCommunityIcons
             name={
@@ -102,15 +107,36 @@ function MainTabs() {
 
 /** Wraps the primary tabs, focused tools, and full-screen file viewers. */
 export function RootNavigator() {
+  const { theme } = useSettings();
+  const colors = getAppThemeColors(theme);
+
   return (
-    <NavigationContainer>
+    <NavigationContainer
+      theme={{
+        dark: theme === 'dark',
+        colors: {
+          primary: colors.accent,
+          background: colors.background,
+          card: colors.surface,
+          text: colors.text,
+          border: colors.border,
+          notification: colors.accent,
+        },
+        fonts: {
+          regular: { fontFamily: 'System', fontWeight: '400' },
+          medium: { fontFamily: 'System', fontWeight: '500' },
+          bold: { fontFamily: 'System', fontWeight: '700' },
+          heavy: { fontFamily: 'System', fontWeight: '900' },
+        },
+      }}
+    >
       <Stack.Navigator
         screenOptions={{
           headerShown: false,
-          headerStyle: { backgroundColor: '#F6F8FC' },
-          headerTintColor: '#17233B',
+          headerStyle: { backgroundColor: colors.background },
+          headerTintColor: colors.text,
           headerTitleStyle: { fontWeight: '700' },
-          contentStyle: { backgroundColor: '#F6F8FC' },
+          contentStyle: { backgroundColor: colors.background },
         }}
       >
         <Stack.Screen name="MainTabs" component={MainTabs} />

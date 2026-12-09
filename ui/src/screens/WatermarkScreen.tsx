@@ -20,6 +20,8 @@ import {
   type SavedFile,
 } from '../services/localFiles';
 import type { PdfInput } from '@pdf-toolkit/shared';
+import { useSettings } from '../context/SettingsContext';
+import { getAppThemeColors } from '../theme';
 
 type StampMode = 'watermark' | 'numbers';
 
@@ -27,6 +29,9 @@ type StampMode = 'watermark' | 'numbers';
 export function WatermarkScreen({
   navigation,
 }: RootStackScreenProps<'Watermark'>) {
+  const { theme } = useSettings();
+  const colors = getAppThemeColors(theme);
+  const styles = createStyles(theme);
   const [file, setFile] = useState<PdfInput | null>(null);
   const [mode, setMode] = useState<StampMode>('watermark');
   const [watermarkText, setWatermarkText] = useState('CONFIDENTIAL');
@@ -107,7 +112,7 @@ export function WatermarkScreen({
             <MaterialCommunityIcons
               name="file-pdf-box"
               size={30}
-              color="#2457D6"
+              color={colors.accent}
             />
             <Text numberOfLines={2} style={styles.fileName}>
               {file.name}
@@ -190,7 +195,7 @@ export function WatermarkScreen({
 
         {isProcessing ? (
           <View style={styles.processing}>
-            <ActivityIndicator color="#2457D6" />
+            <ActivityIndicator color={colors.accent} />
             <Text style={styles.helper}>Processing PDF...</Text>
           </View>
         ) : null}
@@ -214,12 +219,15 @@ export function WatermarkScreen({
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#F6F8FC' },
+function createStyles(theme: 'light' | 'dark') {
+  const colors = getAppThemeColors(theme);
+
+  return StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: colors.background },
   content: { padding: 20, paddingBottom: 36 },
-  title: { color: '#17233B', fontSize: 26, fontWeight: '800', marginBottom: 8 },
+  title: { color: colors.text, fontSize: 26, fontWeight: '800', marginBottom: 8 },
   description: {
-    color: '#596579',
+    color: colors.secondaryText,
     fontSize: 15,
     lineHeight: 22,
     marginBottom: 20,
@@ -231,12 +239,12 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 14,
     marginTop: 14,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderRadius: 12,
   },
-  fileName: { flex: 1, color: '#17233B', fontSize: 14, fontWeight: '600' },
+  fileName: { flex: 1, color: colors.text, fontSize: 14, fontWeight: '600' },
   sectionTitle: {
-    color: '#17233B',
+    color: colors.text,
     fontSize: 16,
     fontWeight: '700',
     marginTop: 24,
@@ -246,7 +254,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     padding: 4,
     marginBottom: 20,
-    backgroundColor: '#E8ECF4',
+    backgroundColor: colors.surfaceRaised,
     borderRadius: 12,
   },
   modeButton: {
@@ -256,21 +264,21 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 9,
   },
-  selectedMode: { backgroundColor: '#FFFFFF' },
-  modeText: { color: '#687385', fontSize: 14, fontWeight: '600' },
-  selectedModeText: { color: '#2457D6' },
+  selectedMode: { backgroundColor: colors.surface },
+  modeText: { color: colors.secondaryText, fontSize: 14, fontWeight: '600' },
+  selectedModeText: { color: colors.accent },
   inputGroup: { marginBottom: 20 },
-  label: { color: '#17233B', fontSize: 14, fontWeight: '600', marginBottom: 8 },
+  label: { color: colors.text, fontSize: 14, fontWeight: '600', marginBottom: 8 },
   input: {
     minHeight: 48,
     paddingHorizontal: 14,
-    color: '#17233B',
-    backgroundColor: '#FFFFFF',
+    color: colors.text,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#D8DEEA',
+    borderColor: colors.border,
     borderRadius: 10,
   },
-  helper: { color: '#687385', fontSize: 14, lineHeight: 20, marginBottom: 20 },
+  helper: { color: colors.secondaryText, fontSize: 14, lineHeight: 20, marginBottom: 20 },
   processing: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -286,5 +294,6 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   success: { color: '#205C38', fontSize: 16, fontWeight: '700' },
-  savedName: { color: '#596579', fontSize: 13 },
+  savedName: { color: colors.secondaryText, fontSize: 13 },
 });
+}

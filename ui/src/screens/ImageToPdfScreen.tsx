@@ -3,11 +3,17 @@ import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ImageToPdfPanel } from './ImageToPdfPanel';
 import type { RootStackScreenProps } from '../navigation/RootNavigator';
+import { useSettings } from '../context/SettingsContext';
+import { getAppThemeColors } from '../theme';
 
 /** Hosts gallery-based image selection and PDF creation. */
 export function ImageToPdfScreen({
   navigation,
 }: RootStackScreenProps<'ImageToPdf'>) {
+  const { theme } = useSettings();
+  const styles = StyleSheet.create({
+    screen: { flex: 1, backgroundColor: getAppThemeColors(theme).background },
+  });
   const handleBusyChange = useCallback(
     (isBusy: boolean) => {
       navigation.setOptions({
@@ -36,7 +42,3 @@ export function ImageToPdfScreen({
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F6F8FC' },
-});
