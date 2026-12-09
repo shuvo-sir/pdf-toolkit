@@ -1,6 +1,8 @@
 import type { ComponentProps, ReactNode } from 'react';
+import { useState } from 'react';
 import {
   Alert,
+  Modal,
   Pressable,
   ScrollView,
   Share,
@@ -33,6 +35,7 @@ type SettingsRowProps = {
 export function SettingsScreen({
   navigation,
 }: RootStackScreenProps<'Settings'>) {
+  const [isPageSizeModalVisible, setIsPageSizeModalVisible] = useState(false);
   const {
     hapticsEnabled,
     autoCleanupEnabled,
@@ -100,17 +103,12 @@ export function SettingsScreen({
   };
 
   const selectPageSize = () => {
-    Alert.alert('Default Page Size', 'Choose your preferred page size.', [
-      {
-        text: 'A4',
-        onPress: () => persistSetting('defaultPageSize', 'A4'),
-      },
-      {
-        text: 'Original',
-        onPress: () => persistSetting('defaultPageSize', 'Original'),
-      },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
+    setIsPageSizeModalVisible(true);
+  };
+
+  const choosePageSize = (pageSize: AppSettings['defaultPageSize']) => {
+    persistSetting('defaultPageSize', pageSize);
+    setIsPageSizeModalVisible(false);
   };
 
   const updateHaptics = (enabled: boolean) => {
@@ -160,7 +158,12 @@ export function SettingsScreen({
           <SettingsRow
             icon="file-document-outline"
             title="Default Page Size"
-            subtitle={defaultPageSize}
+            subtitle={
+              defaultPageSize === 'A4'
+                ? 'Standard · 210 × 297 mm'
+                : 'Keep each image dimensions'
+            }
+            value={defaultPageSize}
             onPress={selectPageSize}
           />
           <SettingsRow
@@ -252,6 +255,118 @@ export function SettingsScreen({
           <Text style={styles.footerSubtitle}>Made with ❤️ by Shuvix</Text>
         </View>
       </ScrollView>
+
+      <Modal
+        visible={isPageSizeModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsPageSizeModalVisible(false)}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close page size picker"
+          onPress={() => setIsPageSizeModalVisible(false)}
+          style={styles.pageSizeBackdrop}
+        >
+          <Pressable
+            accessibilityViewIsModal
+            onPress={() => undefined}
+            style={styles.pageSizeSheet}
+          >
+            <View style={styles.sheetHandle} />
+            <Text style={styles.sheetTitle}>Default Page Size</Text>
+            <Text style={styles.sheetDescription}>
+              Used when creating a PDF from images.
+            </Text>
+
+            <View style={styles.pageSizeOptions}>
+              {(['A4', 'Original'] as AppSettings['defaultPageSize'][]).map(
+                (pageSize) => {
+                  const isSelected = defaultPageSize === pageSize;
+                  return (
+                    <Pressable
+                      key={pageSize}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: isSelected }}
+                      onPress={() => choosePageSize(pageSize)}
+                      style={({ pressed }) => [
+                        styles.pageSizeCard,
+                        isSelected && styles.selectedPageSizeCard,
+                        pressed && styles.pageSizeCardPressed,
+                      ]}
+                    >
+                      <View style={styles.pagePreview}>
+                        {pageSize === 'A4' ? (
+                          <View style={styles.a4Preview}>
+                            <View style={styles.previewTextLine} />
+                            <View
+                              style={[
+                                styles.previewTextLine,
+                                styles.previewTextLineShort,
+                              ]}
+                            />
+                            <View style={styles.previewImageBlock} />
+                          </View>
+                        ) : (
+                          <View style={styles.originalPreview}>
+                            <MaterialCommunityIcons
+                              name="image-outline"
+                              size={31}
+                              color="#2457D6"
+                            />
+                          </View>
+                        )}
+                      </View>
+
+                      <View style={styles.pageSizeCardText}>
+                        <Text
+                          style={[
+                            styles.pageSizeCardTitle,
+                            isSelected && styles.selectedPageSizeCardTitle,
+                          ]}
+                        >
+                          {pageSize}
+                        </Text>
+                        <Text style={styles.pageSizeCardSubtitle}>
+                          {pageSize === 'A4'
+                            ? '210 × 297 mm'
+                            : 'Keep image ratio'}
+                        </Text>
+                      </View>
+
+                      <View
+                        style={[
+                          styles.checkCircle,
+                          isSelected && styles.selectedCheckCircle,
+                        ]}
+                      >
+                        {isSelected ? (
+                          <MaterialCommunityIcons
+                            name="check"
+                            size={15}
+                            color="#FFFFFF"
+                          />
+                        ) : null}
+                      </View>
+                    </Pressable>
+                  );
+                },
+              )}
+            </View>
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setIsPageSizeModalVisible(false)}
+              style={({ pressed }) => [
+                styles.sheetCancelButton,
+                pressed && styles.sheetCancelButtonPressed,
+              ]}
+            >
+              <Text style={styles.sheetCancelText}>Cancel</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -388,6 +503,120 @@ const styles = StyleSheet.create({
   },
   rowPressed: { backgroundColor: '#F8FAFF' },
   pressed: { opacity: 0.72 },
+  pageSizeBackdrop: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(23, 35, 59, 0.42)',
+  },
+  pageSizeSheet: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 24,
+  },
+  sheetHandle: {
+    alignSelf: 'center',
+    width: 42,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#DCE2EC',
+    marginBottom: 16,
+  },
+  sheetTitle: { color: '#17233B', fontSize: 21, fontWeight: '800' },
+  sheetDescription: {
+    color: '#687385',
+    fontSize: 13,
+    marginTop: 5,
+    marginBottom: 18,
+  },
+  pageSizeOptions: { gap: 10 },
+  pageSizeCard: {
+    minHeight: 104,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    borderWidth: 1.5,
+    borderColor: '#E2E7F0',
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
+    padding: 12,
+  },
+  selectedPageSizeCard: {
+    borderColor: '#2457D6',
+    backgroundColor: '#F7F9FF',
+  },
+  pageSizeCardPressed: { opacity: 0.82 },
+  pagePreview: {
+    width: 72,
+    height: 80,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  a4Preview: {
+    width: 52,
+    height: 74,
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#BCC7DA',
+    borderRadius: 5,
+    paddingTop: 12,
+    shadowColor: '#17233B',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  previewTextLine: {
+    width: 32,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#CDD6E5',
+    marginBottom: 5,
+  },
+  previewTextLineShort: { width: 24, alignSelf: 'flex-start', marginLeft: 10 },
+  previewImageBlock: {
+    width: 32,
+    height: 24,
+    borderRadius: 3,
+    backgroundColor: '#EAF0FF',
+  },
+  originalPreview: {
+    width: 58,
+    height: 58,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#D6DEEC',
+    backgroundColor: '#F8FAFD',
+  },
+  pageSizeCardText: { flex: 1 },
+  pageSizeCardTitle: { color: '#17233B', fontSize: 16, fontWeight: '800' },
+  selectedPageSizeCardTitle: { color: '#1C3F9B' },
+  pageSizeCardSubtitle: { color: '#687385', fontSize: 12, marginTop: 4 },
+  checkCircle: {
+    width: 24,
+    height: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: '#C8D1DE',
+  },
+  selectedCheckCircle: { borderColor: '#2457D6', backgroundColor: '#2457D6' },
+  sheetCancelButton: {
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 12,
+    borderRadius: 14,
+    backgroundColor: '#F2F5FA',
+  },
+  sheetCancelButtonPressed: { backgroundColor: '#E8EDF5' },
+  sheetCancelText: { color: '#596579', fontSize: 14, fontWeight: '700' },
   footer: { alignItems: 'center', paddingTop: 5, paddingBottom: 8 },
   footerTitle: { color: '#687385', fontSize: 14, fontWeight: '700' },
   footerSubtitle: { color: '#A1AABB', fontSize: 11, marginTop: 5 },
