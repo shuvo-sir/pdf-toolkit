@@ -10,6 +10,8 @@ import {
   deleteOldFiles,
 } from './src/services/storageCleanup';
 
+// nothing 
+
 const launchStartTime = Date.now();
 
 void SplashScreen.preventAutoHideAsync();
