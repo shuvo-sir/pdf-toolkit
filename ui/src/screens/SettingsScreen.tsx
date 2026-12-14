@@ -195,7 +195,11 @@ export function SettingsScreen({
           <SettingsRow
             icon="shield-lock-outline"
             title="Privacy Policy"
-            onPress={() => openLink('https://yourwebsite.com/privacy')}
+            onPress={() =>
+              openLink(
+                'https://shuvo-sir.github.io/pdf-toolkit/privacy-policy.html',
+              )
+            }
             isLast
           />
         </SettingsSection>
@@ -225,7 +229,9 @@ export function SettingsScreen({
             icon="email-outline"
             title="Contact Support"
             onPress={() =>
-              openLink('mailto:support@shuvix.com?subject=PDF%20Toolkit%20Support')
+              openLink(
+                'mailto:pdftoolkit.support@gmail.com?subject=PDF%20Toolkit%20Support',
+              )
             }
             isLast
           />
