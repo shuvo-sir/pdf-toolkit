@@ -17,7 +17,7 @@ export function SplitScreen({
   return (
     <SafeAreaView
       style={styles.screen}
-      edges={['left', 'right', 'top', 'bottom']}
+      edges={['left', 'right', 'bottom']}
     >
       <SplitPdfPanel
         onViewFiles={() => navigation.navigate('MainTabs', { screen: 'Files' })}

@@ -18,7 +18,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from '@expo/vector-icons/build/MaterialCommunityIcons';
 import { useSettings } from '../context/SettingsContext';
 import type { AppSettings } from '../context/SettingsContext';
-import type { RootStackScreenProps } from '../navigation/RootNavigator';
 import { getAppThemeColors } from '../theme';
 
 type SettingsRowProps = {
@@ -33,9 +32,7 @@ type SettingsRowProps = {
 };
 
 /** Provides grouped app preferences, support links, and app information. */
-export function SettingsScreen({
-  navigation,
-}: RootStackScreenProps<'Settings'>) {
+export function SettingsScreen() {
   const [isPageSizeModalVisible, setIsPageSizeModalVisible] = useState(false);
   const [isThemeModalVisible, setIsThemeModalVisible] = useState(false);
   const {
@@ -129,21 +126,8 @@ export function SettingsScreen({
   return (
     <SafeAreaView
       style={styles.safeArea}
-      edges={['top', 'left', 'right', 'bottom']}
+      edges={['left', 'right', 'bottom']}
     >
-      <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          onPress={() => navigation.goBack()}
-          style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
-        >
-          <MaterialCommunityIcons name="arrow-left" size={23} color="#17233B" />
-        </Pressable>
-        <Text style={styles.headerTitle}>Settings</Text>
-        <View style={styles.headerSpacer} />
-      </View>
-
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.content}
@@ -570,25 +554,8 @@ function createStyles(theme: AppSettings['theme']) {
 
   return StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
-  header: {
-    height: 58,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: 14,
-  },
-  headerTitle: { color: colors.text, fontSize: 20, fontWeight: '800' },
-  headerSpacer: { width: 40 },
   scrollView: { flex: 1 },
-  content: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 28 },
+  content: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 28 },
   section: { marginBottom: 21 },
   sectionTitle: {
     color: colors.secondaryText,
@@ -602,6 +569,8 @@ function createStyles(theme: AppSettings['theme']) {
     overflow: 'hidden',
     backgroundColor: colors.surface,
     borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
     shadowColor: dark ? '#000000' : '#17233B',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.05,

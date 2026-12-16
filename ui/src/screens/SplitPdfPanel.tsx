@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/build/MaterialCommunityIcons';
 import { ActionButton } from '../components/ActionButton';
+import { EmptyState } from '../components/EmptyState';
 import { PdfPageGrid } from '../components/PdfPageGrid';
 import { useSplitPdf } from '../hooks/useSplitPdf';
 
@@ -26,7 +27,6 @@ export function SplitPdfPanel({ onViewFiles }: SplitPdfPanelProps) {
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
-      <Text style={styles.title}>Split PDF</Text>
       <Text style={styles.description}>
         Choose pages from a PDF, preview your selection, and save it as a new
         file. Your document stays on this device.
@@ -70,9 +70,11 @@ export function SplitPdfPanel({ onViewFiles }: SplitPdfPanelProps) {
           </View>
         </View>
       ) : (
-        <View style={styles.empty}>
-          <Text style={styles.emptyText}>No PDF selected yet.</Text>
-        </View>
+        <EmptyState
+          icon="file-document-outline"
+          title="No PDF selected yet"
+          subtitle="Tap Choose a PDF to begin."
+        />
       )}
       {split.isLoading && split.pageCount === 0 ? (
         <View style={styles.progress}>
@@ -269,9 +271,8 @@ function formatSize(bytes: number): string {
 
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
-  content: { padding: 20, paddingBottom: 36 },
-  title: { color: '#17233B', fontSize: 28, fontWeight: '800', marginBottom: 8 },
-  description: { color: '#596579', fontSize: 15, lineHeight: 22, marginBottom: 16 },
+  content: { padding: 20, paddingTop: 18, paddingBottom: 36 },
+  description: { color: '#687385', fontSize: 15, lineHeight: 22, marginBottom: 16 },
   listHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -283,22 +284,21 @@ const styles = StyleSheet.create({
   fileCount: { color: '#687385', fontSize: 14 },
   list: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E8EDF5',
+    shadowColor: '#17233B',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
     overflow: 'hidden',
   },
-  empty: {
-    minHeight: 84,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-  },
-  emptyText: { color: '#687385', fontSize: 14 },
   fileCard: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    borderRadius: 14,
     padding: 12,
   },
   fileDetails: { flex: 1, marginLeft: 10 },
@@ -318,10 +318,10 @@ const styles = StyleSheet.create({
   rangeRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
   rangeInput: {
     flex: 1,
-    minHeight: 48,
+    minHeight: 52,
     borderWidth: 1,
-    borderColor: '#DDE2EA',
-    borderRadius: 12,
+    borderColor: '#E8EDF5',
+    borderRadius: 14,
     paddingHorizontal: 12,
     color: '#17233B',
     backgroundColor: '#FFFFFF',
@@ -369,5 +369,5 @@ const styles = StyleSheet.create({
   savedName: { color: '#205C38', fontSize: 13, marginTop: 6 },
   savedActions: { flexDirection: 'row', gap: 10, marginTop: 14 },
   savedAction: { flex: 1 },
-  exportButton: { marginTop: 18 },
+  exportButton: { marginTop: 20 },
 });

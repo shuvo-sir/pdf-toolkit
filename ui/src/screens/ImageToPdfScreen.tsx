@@ -31,7 +31,7 @@ export function ImageToPdfScreen({
   return (
     <SafeAreaView
       style={styles.screen}
-      edges={['left', 'right', 'top', 'bottom']}
+      edges={['left', 'right', 'bottom']}
     >
       <ImageToPdfPanel
         mode="imageToPdf"

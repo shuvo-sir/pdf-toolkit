@@ -91,10 +91,9 @@ export function WatermarkScreen({
   return (
     <SafeAreaView
       style={styles.safeArea}
-      edges={['left', 'right', 'top', 'bottom']}
+      edges={['left', 'right', 'bottom']}
     >
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.title}>Watermark &amp; Numbers</Text>
         <Text style={styles.description}>
           Add a diagonal watermark or page numbers to every page of a PDF.
           Your document stays on this device.
@@ -187,11 +186,13 @@ export function WatermarkScreen({
           </Text>
         )}
 
-        <ActionButton
-          title="Apply Changes"
-          onPress={() => void applyChanges()}
-          disabled={!file || isPicking || isProcessing}
-        />
+        <View style={styles.primaryAction}>
+          <ActionButton
+            title="Apply Changes"
+            onPress={() => void applyChanges()}
+            disabled={!file || isPicking || isProcessing}
+          />
+        </View>
 
         {isProcessing ? (
           <View style={styles.processing}>
@@ -224,8 +225,8 @@ function createStyles(theme: 'light' | 'dark') {
 
   return StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
-  content: { padding: 20, paddingBottom: 36 },
-  title: { color: colors.text, fontSize: 26, fontWeight: '800', marginBottom: 8 },
+  content: { padding: 20, paddingTop: 18, paddingBottom: 36 },
+  primaryAction: { marginTop: 20 },
   description: {
     color: colors.secondaryText,
     fontSize: 15,
@@ -240,12 +241,19 @@ function createStyles(theme: 'light' | 'dark') {
     padding: 14,
     marginTop: 14,
     backgroundColor: colors.surface,
-    borderRadius: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    shadowColor: '#17233B',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: theme === 'dark' ? 0 : 0.05,
+    shadowRadius: 8,
+    elevation: theme === 'dark' ? 0 : 2,
   },
   fileName: { flex: 1, color: colors.text, fontSize: 14, fontWeight: '600' },
   sectionTitle: {
     color: colors.text,
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '700',
     marginTop: 24,
     marginBottom: 10,
@@ -255,7 +263,7 @@ function createStyles(theme: 'light' | 'dark') {
     padding: 4,
     marginBottom: 20,
     backgroundColor: colors.surfaceRaised,
-    borderRadius: 12,
+    borderRadius: 14,
   },
   modeButton: {
     flex: 1,
@@ -264,19 +272,23 @@ function createStyles(theme: 'light' | 'dark') {
     justifyContent: 'center',
     borderRadius: 9,
   },
-  selectedMode: { backgroundColor: colors.surface },
+  selectedMode: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.accent,
+  },
   modeText: { color: colors.secondaryText, fontSize: 14, fontWeight: '600' },
   selectedModeText: { color: colors.accent },
   inputGroup: { marginBottom: 20 },
   label: { color: colors.text, fontSize: 14, fontWeight: '600', marginBottom: 8 },
   input: {
-    minHeight: 48,
+    minHeight: 52,
     paddingHorizontal: 14,
     color: colors.text,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 10,
+    borderRadius: 14,
   },
   helper: { color: colors.secondaryText, fontSize: 14, lineHeight: 20, marginBottom: 20 },
   processing: {
@@ -291,7 +303,9 @@ function createStyles(theme: 'light' | 'dark') {
     padding: 16,
     marginTop: 22,
     backgroundColor: '#E9F4ED',
-    borderRadius: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#D5EBDD',
   },
   success: { color: '#205C38', fontSize: 16, fontWeight: '700' },
   savedName: { color: colors.secondaryText, fontSize: 13 },

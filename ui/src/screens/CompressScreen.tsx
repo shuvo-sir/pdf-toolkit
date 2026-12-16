@@ -273,7 +273,7 @@ export function CompressScreen({
   return (
     <SafeAreaView
       style={styles.safeArea}
-      edges={['left', 'right', 'top', 'bottom']}
+      edges={['left', 'right', 'bottom']}
     >
       {isCompressing ? (
         <View style={styles.progressScreen}>
@@ -401,7 +401,6 @@ export function CompressScreen({
         </ScrollView>
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
-          <Text style={styles.title}>Compress PDF</Text>
           <Text style={styles.description}>
             Choose a compression method that fits your document.
           </Text>
@@ -461,18 +460,19 @@ export function CompressScreen({
               </Text>
             </View>
           ) : null}
-
           {error ? (
             <Text accessibilityRole="alert" style={styles.error}>
               {error}
             </Text>
           ) : null}
           {notice ? <Text style={styles.notice}>{notice}</Text> : null}
-          <ActionButton
-            title="Compress PDF"
-            onPress={() => void startCompression()}
-            disabled={!file || !mode}
-          />
+          <View style={styles.primaryAction}>
+            <ActionButton
+              title="Compress PDF"
+              onPress={() => void startCompression()}
+              disabled={!file || !mode}
+            />
+          </View>
         </ScrollView>
       )}
     </SafeAreaView>
@@ -513,14 +513,16 @@ function OptionCard({
         />
       </View>
       <View style={styles.optionText}>
-        <Text style={styles.optionTitle}>{title}</Text>
+        <View style={styles.optionTitleRow}>
+          <Text style={styles.optionTitle}>{title}</Text>
+          <MaterialCommunityIcons
+            name={selected ? 'check-circle' : 'circle-outline'}
+            size={22}
+            color={selected ? colors.accent : colors.mutedText}
+          />
+        </View>
         <Text style={styles.optionSubtitle}>{subtitle}</Text>
       </View>
-      <MaterialCommunityIcons
-        name={selected ? 'check-circle' : 'circle-outline'}
-        size={23}
-        color={selected ? colors.accent : colors.mutedText}
-      />
     </Pressable>
   );
 }
@@ -539,7 +541,8 @@ function toMessage(reason: unknown): string {
 
 const baseStyles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#F6F8FC' },
-  content: { padding: 20, paddingBottom: 36 },
+  content: { padding: 20, paddingTop: 18, paddingBottom: 36 },
+  primaryAction: { marginTop: 20 },
   title: { color: '#17233B', fontSize: 28, fontWeight: '800', marginBottom: 8 },
   description: {
     color: '#596579',
@@ -551,9 +554,16 @@ const baseStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    borderRadius: 16,
     padding: 14,
     marginTop: 16,
+    borderWidth: 1,
+    borderColor: '#E8EDF5',
+    shadowColor: '#17233B',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
   },
   fileIcon: {
     width: 44,
@@ -579,11 +589,15 @@ const baseStyles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
     borderColor: '#E1E5EC',
-    borderRadius: 14,
+    borderRadius: 16,
     padding: 14,
     marginBottom: 10,
   },
-  optionCardSelected: { borderColor: '#2457D6', backgroundColor: '#F4F7FF' },
+  optionCardSelected: {
+    borderColor: '#2457D6',
+    backgroundColor: '#EEF2FF',
+    borderWidth: 1.5,
+  },
   optionIcon: {
     width: 42,
     height: 42,
@@ -594,9 +608,25 @@ const baseStyles = StyleSheet.create({
     marginRight: 12,
   },
   optionIconSelected: { backgroundColor: '#E8EEFC' },
-  optionText: { flex: 1, marginRight: 8 },
-  optionTitle: { color: '#17233B', fontSize: 14, fontWeight: '700' },
-  optionSubtitle: { color: '#687385', fontSize: 12, lineHeight: 17, marginTop: 4 },
+  optionText: { flex: 1, minWidth: 0 },
+  optionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  optionTitle: {
+    flex: 1,
+    color: '#17233B',
+    fontSize: 14,
+    lineHeight: 19,
+    fontWeight: '700',
+  },
+  optionSubtitle: {
+    color: '#687385',
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 5,
+  },
   warning: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -678,9 +708,16 @@ const baseStyles = StyleSheet.create({
   comparison: {
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
-    borderRadius: 14,
+    borderRadius: 16,
     padding: 18,
     marginVertical: 22,
+    borderWidth: 1,
+    borderColor: '#E8EDF5',
+    shadowColor: '#17233B',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
   },
   comparisonLabel: { color: '#687385', fontSize: 13 },
   comparisonValue: {

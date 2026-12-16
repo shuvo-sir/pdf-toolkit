@@ -14,13 +14,13 @@ import { getAppThemeColors } from '../theme';
 
 /** Displays a saved image fitted to the available screen space. */
 export function ImageViewerScreen({
+  navigation,
   route,
 }: RootStackScreenProps<'ImageViewer'>) {
   const { theme } = useSettings();
   const styles = createStyles(theme);
   const { uri, name } = route.params;
   const [error, setError] = useState(false);
-  const [showPageName, setShowPageName] = useState(true);
   const scale = useRef(new Animated.Value(1)).current;
   const translateX = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(0)).current;
@@ -28,6 +28,7 @@ export function ImageViewerScreen({
   const translation = useRef({ x: 0, y: 0 });
   const gestureStart = useRef({ x: 0, y: 0 });
   const pinchStart = useRef({ distance: 0, scale: 1 });
+  const pageNameVisible = useRef(true);
   const viewport = useRef({ width: 0, height: 0 });
   const gestureWasMultiTouch = useRef(false);
   const panResponder = useRef(
@@ -101,7 +102,10 @@ export function ImageViewerScreen({
           Math.abs(gestureState.dx) < 8 &&
           Math.abs(gestureState.dy) < 8
         ) {
-          setShowPageName((visible) => !visible);
+          pageNameVisible.current = !pageNameVisible.current;
+          navigation.setOptions({
+            title: pageNameVisible.current ? name : '',
+          });
         }
         gestureWasMultiTouch.current = false;
         if (scaleValue.current <= 1) {
@@ -120,14 +124,7 @@ export function ImageViewerScreen({
   ).current;
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
-      {showPageName && !error ? (
-        <View pointerEvents="none" style={styles.pageNameContainer}>
-          <Text numberOfLines={1} style={styles.pageName}>
-            {name}
-          </Text>
-        </View>
-      ) : null}
+    <SafeAreaView style={styles.screen} edges={['left', 'right', 'bottom']}>
       {error ? (
         <View style={styles.error}>
           <MaterialCommunityIcons
@@ -175,25 +172,6 @@ function createStyles(theme: 'light' | 'dark') {
 
   return StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  pageNameContainer: {
-    position: 'absolute',
-    top: 14,
-    left: 24,
-    right: 24,
-    zIndex: 1,
-    alignItems: 'center',
-  },
-  pageName: {
-    maxWidth: '100%',
-    overflow: 'hidden',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    backgroundColor: 'rgba(23, 35, 59, 0.78)',
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
-  },
   imageContainer: { flex: 1, overflow: 'hidden' },
   image: { flex: 1, width: '100%' },
   error: {

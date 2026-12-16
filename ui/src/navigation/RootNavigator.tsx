@@ -132,53 +132,63 @@ export function RootNavigator() {
     >
       <Stack.Navigator
         screenOptions={{
-          headerShown: false,
-          headerStyle: { backgroundColor: colors.background },
-          headerTintColor: colors.text,
-          headerTitleStyle: { fontWeight: '700' },
+          headerShown: true,
+          headerStyle: { backgroundColor: colors.surface },
+          headerTintColor: colors.accent,
+          headerTitleAlign: 'left',
+          headerTitleStyle: {
+            color: colors.text,
+            fontSize: 18,
+            fontWeight: '700',
+          },
+          headerShadowVisible: false,
           contentStyle: { backgroundColor: colors.background },
         }}
       >
-        <Stack.Screen name="MainTabs" component={MainTabs} />
+        <Stack.Screen
+          name="MainTabs"
+          component={MainTabs}
+          options={{ headerShown: false }}
+        />
         <Stack.Screen
           name="Settings"
           component={SettingsScreen}
-          options={{ headerShown: false }}
+          options={{ title: 'Settings' }}
         />
         <Stack.Screen
           name="Merge"
           component={MergeScreen}
-          options={{ headerShown: false }}
+          options={{ title: 'Merge PDFs' }}
         />
         <Stack.Screen
           name="Compress"
           component={CompressScreen}
-          options={{ headerShown: false }}
+          options={{ title: 'Compress PDF' }}
         />
         <Stack.Screen
           name="Split"
           component={SplitScreen}
-          options={{ headerShown: false }}
+          options={{ title: 'Split PDF' }}
         />
         <Stack.Screen
           name="Watermark"
           component={WatermarkScreen}
-          options={{ headerShown: false }}
+          options={{ title: 'Watermark' }}
         />
         <Stack.Screen
           name="Signature"
           component={SignatureScreen}
-          options={{ headerShown: false }}
+          options={{ title: 'Sign PDF' }}
         />
         <Stack.Screen
           name="ImageToPdf"
           component={ImageToPdfScreen}
-          options={{ headerShown: false }}
+          options={{ title: 'Image to PDF' }}
         />
         <Stack.Screen
           name="PdfToImage"
           component={PdfToImageScreen}
-          options={{ headerShown: false }}
+          options={{ title: 'PDF to Image' }}
         />
         <Stack.Screen
           name="Scanner"
@@ -188,12 +198,12 @@ export function RootNavigator() {
         <Stack.Screen
           name="PdfViewer"
           component={PdfViewerScreen}
-          options={{ headerShown: false }}
+          options={({ route }) => ({ title: route.params.name })}
         />
         <Stack.Screen
           name="ImageViewer"
           component={ImageViewerScreen}
-          options={{ headerShown: false }}
+          options={({ route }) => ({ title: route.params.name })}
         />
       </Stack.Navigator>
     </NavigationContainer>

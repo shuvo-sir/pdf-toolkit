@@ -280,11 +280,13 @@ export function FilesScreen({
         <ActivityIndicator style={styles.loading} size="large" color="#2457D6" />
       ) : files.length === 0 && recentDocuments.length === 0 ? (
         <View style={styles.empty}>
-          <MaterialCommunityIcons
-            name="folder-open-outline"
-            size={48}
-            color="#8792A5"
-          />
+          <View style={styles.emptyIcon}>
+            <MaterialCommunityIcons
+              name="folder-open-outline"
+              size={38}
+              color={colors.accent}
+            />
+          </View>
           <Text style={styles.emptyText}>
             No files yet. Merge or split PDFs, convert PDF pages to images, or
             create a PDF from images.
@@ -318,17 +320,21 @@ export function FilesScreen({
                         pressed && styles.pressed,
                       ]}
                     >
-                      <MaterialCommunityIcons
-                        name="file-document-edit-outline"
-                        size={30}
-                        color="#2457D6"
-                      />
+                      <View style={styles.projectBadge}>
+                        <MaterialCommunityIcons
+                          name="file-document-edit-outline"
+                          size={26}
+                          color={colors.accent}
+                        />
+                      </View>
                       <View style={styles.fileDetails}>
                         <Text numberOfLines={1} style={styles.fileName}>
                           {project.name}
                         </Text>
                         <Text style={styles.fileMetadata}>
-                          {project.pageCount} {project.pageCount === 1 ? 'page' : 'pages'} ·{' '}
+                          {project.pageCount} {project.pageCount === 1 ? 'page' : 'pages'}
+                        </Text>
+                        <Text style={styles.fileDate}>
                           {new Date(project.modifiedMs).toLocaleString()}
                         </Text>
                       </View>
@@ -415,22 +421,33 @@ export function FilesScreen({
                   }
                 />
               ) : (
-                <MaterialCommunityIcons
-                  name={
+                <View
+                  style={[
+                    styles.fileBadge,
                     item.mimeType === 'application/pdf'
-                      ? 'file-pdf-box'
-                      : 'file-image-outline'
-                  }
-                  size={38}
-                  color={item.mimeType === 'application/pdf' ? '#DC2626' : '#2457D6'}
-                />
+                      ? styles.pdfBadge
+                      : styles.imageBadge,
+                  ]}
+                >
+                  <MaterialCommunityIcons
+                    name={
+                      item.mimeType === 'application/pdf'
+                        ? 'file-pdf-box'
+                        : 'file-image-outline'
+                    }
+                    size={30}
+                    color={item.mimeType === 'application/pdf' ? '#DC2626' : colors.accent}
+                  />
+                </View>
               )}
               <View style={styles.fileDetails}>
                 <Text numberOfLines={1} style={styles.fileName}>
                   {item.name}
                 </Text>
                 <Text style={styles.fileMetadata}>
-                  {formatSize(item.sizeBytes)} •{' '}
+                  {formatSize(item.sizeBytes)}
+                </Text>
+                <Text style={styles.fileDate}>
                   {new Date(item.modifiedMs).toLocaleString()}
                 </Text>
               </View>
@@ -455,13 +472,13 @@ function createStyles(theme: 'light' | 'dark') {
   screen: { flex: 1, backgroundColor: colors.background },
   heading: {
     paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 12,
+    paddingTop: 20,
+    paddingBottom: 14,
     flexDirection: 'row',
     alignItems: 'center',
   },
   headingText: { flex: 1 },
-  title: { color: colors.text, fontSize: 25, fontWeight: '800' },
+  title: { color: colors.text, fontSize: 28, fontWeight: '800' },
   summary: { color: colors.secondaryText, fontSize: 13, marginTop: 4 },
   location: { color: colors.secondaryText, fontSize: 11, marginLeft: 8 },
   loading: { marginTop: 48 },
@@ -470,7 +487,14 @@ function createStyles(theme: 'light' | 'dark') {
     marginHorizontal: 16,
     marginBottom: 10,
     padding: 12,
-    borderRadius: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    shadowColor: '#17233B',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: theme === 'dark' ? 0 : 0.05,
+    shadowRadius: 8,
+    elevation: theme === 'dark' ? 0 : 2,
   },
   selectionHeader: {
     flexDirection: 'row',
@@ -495,9 +519,25 @@ function createStyles(theme: 'light' | 'dark') {
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 32,
+    paddingBottom: 72,
   },
-  emptyText: { color: colors.secondaryText, fontSize: 15, textAlign: 'center', marginTop: 14 },
-  list: { paddingHorizontal: 16, paddingBottom: 60 },
+  emptyIcon: {
+    width: 84,
+    height: 84,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.accentSurface,
+    borderRadius: 28,
+    marginBottom: 4,
+  },
+  emptyText: {
+    color: colors.secondaryText,
+    fontSize: 15,
+    lineHeight: 22,
+    textAlign: 'center',
+    marginTop: 14,
+  },
+  list: { paddingHorizontal: 16, paddingBottom: 124 },
   recentSection: { marginBottom: 12 },
   recentTitle: {
     color: colors.text,
@@ -510,19 +550,26 @@ function createStyles(theme: 'light' | 'dark') {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
-    borderRadius: 12,
+    borderRadius: 16,
     marginBottom: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    shadowColor: '#17233B',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: theme === 'dark' ? 0 : 0.05,
+    shadowRadius: 8,
+    elevation: theme === 'dark' ? 0 : 2,
   },
   recentEdit: {
     flex: 1,
-    minHeight: 68,
+    minHeight: 76,
     flexDirection: 'row',
     alignItems: 'center',
     padding: 12,
   },
   recentDelete: {
     width: 48,
-    height: 68,
+    height: 76,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -530,15 +577,40 @@ function createStyles(theme: 'light' | 'dark') {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
-    borderRadius: 12,
+    borderRadius: 16,
     padding: 14,
     marginBottom: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    shadowColor: '#17233B',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: theme === 'dark' ? 0 : 0.05,
+    shadowRadius: 8,
+    elevation: theme === 'dark' ? 0 : 2,
   },
   selectedRow: { backgroundColor: colors.accentSurface },
   pressed: { opacity: 0.75 },
-  fileDetails: { flex: 1, marginLeft: 12 },
+  fileBadge: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 14,
+  },
+  pdfBadge: { backgroundColor: '#FEF2F2' },
+  imageBadge: { backgroundColor: colors.accentSurface },
+  projectBadge: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.accentSurface,
+    borderRadius: 13,
+  },
+  fileDetails: { flex: 1, marginLeft: 12, minWidth: 0 },
   fileName: { color: colors.text, fontSize: 14, fontWeight: '700' },
-  fileMetadata: { color: colors.secondaryText, fontSize: 12, marginTop: 5 },
+  fileMetadata: { color: colors.text, fontSize: 12, fontWeight: '600', marginTop: 5 },
+  fileDate: { color: colors.secondaryText, fontSize: 11, marginTop: 3 },
   actionRow: { flexDirection: 'row', gap: 8 },
   actionButton: {
     flex: 1,

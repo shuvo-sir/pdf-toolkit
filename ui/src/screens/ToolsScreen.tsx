@@ -1,6 +1,6 @@
 import {
-  FlatList,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -26,6 +26,7 @@ type ToolRoute =
 type Tool = {
   id: string;
   title: string;
+  subtitle: string;
   icon: ComponentProps<typeof MaterialCommunityIcons>['name'];
   route: ToolRoute;
 };
@@ -33,12 +34,13 @@ type Tool = {
 type ToolCardProps = {
   icon: Tool['icon'];
   title: string;
+  subtitle: string;
   route: ToolRoute;
   navigation: RootTabScreenProps<'Tools'>['navigation'];
 };
 
 /** Provides one navigable tool tile in the tools grid. */
-function ToolCard({ icon, title, route, navigation }: ToolCardProps) {
+function ToolCard({ icon, title, subtitle, route, navigation }: ToolCardProps) {
   const { theme } = useSettings();
   const colors = getAppThemeColors(theme);
   const styles = createStyles(theme);
@@ -50,15 +52,22 @@ function ToolCard({ icon, title, route, navigation }: ToolCardProps) {
       onPress={() => navigation.navigate(route)}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
-      <View style={styles.iconBox}>
-        <MaterialCommunityIcons name={icon} size={27} color={colors.accent} />
+      <View style={styles.cardTop}>
+        <View style={styles.iconBox}>
+          <MaterialCommunityIcons name={icon} size={23} color="#2457D6" />
+        </View>
+        <MaterialCommunityIcons
+          name="chevron-right"
+          size={18}
+          color="#8792A5"
+        />
       </View>
-      <Text style={styles.toolTitle}>{title}</Text>
-      <MaterialCommunityIcons
-        name="chevron-right"
-        size={21}
-        color={colors.mutedText}
-      />
+      <Text numberOfLines={2} ellipsizeMode="tail" style={styles.toolTitle}>
+        {title}
+      </Text>
+      <Text numberOfLines={2} ellipsizeMode="tail" style={styles.toolSubtitle}>
+        {subtitle}
+      </Text>
     </Pressable>
   );
 }
@@ -69,82 +78,107 @@ export function ToolsScreen({
 }: RootTabScreenProps<'Tools'>) {
   const { theme } = useSettings();
   const styles = createStyles(theme);
-  const tools: Tool[] = [
+  const categories: { title: string; tools: Tool[] }[] = [
     {
-      id: 'scanner',
-      title: 'Document Scanner',
-      icon: 'scanner',
-      route: 'Scanner',
+      title: 'Capture & Convert',
+      tools: [
+        {
+          id: 'scanner',
+          title: 'Document Scanner',
+          subtitle: 'Scan paper docs',
+          icon: 'scanner',
+          route: 'Scanner',
+        },
+        {
+          id: 'image-to-pdf',
+          title: 'Image to PDF',
+          subtitle: 'Photos to PDF',
+          icon: 'image-multiple-outline',
+          route: 'ImageToPdf',
+        },
+        {
+          id: 'pdf-to-image',
+          title: 'PDF to Image',
+          subtitle: 'Export pages',
+          icon: 'file-image-outline',
+          route: 'PdfToImage',
+        },
+      ],
     },
     {
-      id: 'merge',
-      title: 'Merge PDFs',
-      icon: 'file-document-multiple-outline',
-      route: 'Merge',
+      title: 'Organize',
+      tools: [
+        {
+          id: 'merge',
+          title: 'Merge PDFs',
+          subtitle: 'Combine files',
+          icon: 'file-document-multiple-outline',
+          route: 'Merge',
+        },
+        {
+          id: 'split',
+          title: 'Split PDF',
+          subtitle: 'Extract pages',
+          icon: 'content-cut',
+          route: 'Split',
+        },
+      ],
     },
     {
-      id: 'split',
-      title: 'Split PDF',
-      icon: 'content-cut',
-      route: 'Split',
-    },
-    {
-      id: 'compress',
-      title: 'Compress PDF',
-      icon: 'arrow-collapse-all',
-      route: 'Compress',
-    },
-    {
-      id: 'watermark',
-      title: 'Watermark',
-      icon: 'watermark',
-      route: 'Watermark',
-    },
-    {
-      id: 'signature',
-      title: 'Sign PDF',
-      icon: 'draw',
-      route: 'Signature',
-    },
-    {
-      id: 'pdf-to-image',
-      title: 'PDF to Image',
-      icon: 'file-image-outline',
-      route: 'PdfToImage',
-    },
-    {
-      id: 'image-to-pdf',
-      title: 'Image to PDF',
-      icon: 'image-multiple-outline',
-      route: 'ImageToPdf',
+      title: 'Optimize & Edit',
+      tools: [
+        {
+          id: 'compress',
+          title: 'Compress PDF',
+          subtitle: 'Reduce size',
+          icon: 'arrow-collapse-all',
+          route: 'Compress',
+        },
+        {
+          id: 'watermark',
+          title: 'Watermark',
+          subtitle: 'Add marks',
+          icon: 'watermark',
+          route: 'Watermark',
+        },
+        {
+          id: 'signature',
+          title: 'Sign PDF',
+          subtitle: 'Sign documents',
+          icon: 'draw',
+          route: 'Signature',
+        },
+      ],
     },
   ];
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <FlatList
-        data={tools}
-        numColumns={2}
-        keyExtractor={(tool) => tool.id}
-        contentContainerStyle={styles.list}
-        columnWrapperStyle={styles.row}
-        ListHeaderComponent={
-          <View style={styles.heading}>
-            <Text style={styles.title}>All Tools</Text>
-            <Text style={styles.description}>
-              Choose a tool to work with your documents.
-            </Text>
+      <ScrollView contentContainerStyle={styles.list}>
+        <View style={styles.heading}>
+          <Text style={styles.title}>All Tools</Text>
+          <Text style={styles.description}>
+            Choose a tool to work with your documents.
+          </Text>
+        </View>
+        {categories.map((category) => (
+          <View key={category.title} style={styles.category}>
+            <Text style={styles.categoryTitle}>{category.title}</Text>
+            <View style={styles.grid}>
+              {category.tools.map((tool) => (
+                <ToolCard
+                  key={tool.id}
+                  icon={tool.icon}
+                  title={tool.title}
+                  subtitle={tool.subtitle}
+                  route={tool.route}
+                  navigation={navigation}
+                />
+              ))}
+            </View>
           </View>
-        }
-        renderItem={({ item }) => (
-          <ToolCard
-            icon={item.icon}
-            title={item.title}
-            route={item.route}
-            navigation={navigation}
-          />
-        )}
-      />
+        ))}
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -154,33 +188,59 @@ function createStyles(theme: 'light' | 'dark') {
 
   return StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
-  list: { padding: 18, paddingBottom: 28 },
-  heading: { marginBottom: 18 },
-  title: { color: colors.text, fontSize: 27, fontWeight: '800' },
+  list: { padding: 20, paddingBottom: 112 },
+  heading: { marginBottom: 4 },
+  title: { color: colors.text, fontSize: 29, fontWeight: '800' },
   description: { color: colors.secondaryText, fontSize: 14, marginTop: 5 },
-  row: { gap: 12, marginBottom: 12 },
+  category: { marginTop: 20 },
+  categoryTitle: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: '700',
+    marginBottom: 10,
+  },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   card: {
-    flex: 1,
-    minHeight: 128,
-    justifyContent: 'space-between',
+    flexGrow: 0,
+    flexShrink: 0,
+    flexBasis: '47%',
+    minHeight: 130,
     padding: 14,
     backgroundColor: colors.surface,
-    borderRadius: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E8EDF5',
+    shadowColor: '#17233B',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: theme === 'dark' ? 0 : 0.06,
+    shadowRadius: 8,
+    elevation: theme === 'dark' ? 0 : 2,
+  },
+  cardTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   iconBox: {
-    width: 46,
-    height: 46,
+    width: 40,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.accentSurface,
-    borderRadius: 12,
+    backgroundColor: '#EEF2FF',
+    borderRadius: 10,
   },
   toolTitle: {
-    flex: 1,
     color: colors.text,
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
+    lineHeight: 20,
     marginTop: 12,
+  },
+  toolSubtitle: {
+    color: colors.secondaryText,
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 5,
   },
   pressed: { opacity: 0.72 },
 });

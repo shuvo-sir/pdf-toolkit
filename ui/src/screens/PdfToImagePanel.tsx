@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/build/MaterialCommunityIcons';
 import { ActionButton } from '../components/ActionButton';
+import { EmptyState } from '../components/EmptyState';
 import { PdfPageGrid, type ImageFormat } from '../components/PdfPageGrid';
 import { usePdfToImage } from '../hooks/usePdfToImage';
 
@@ -36,7 +37,6 @@ export function PdfToImagePanel({
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.title}>PDF to Image</Text>
         <Text style={styles.description}>
           Export every page or choose individual pages and ranges. Images are
           saved privately on this device.
@@ -91,9 +91,11 @@ export function PdfToImagePanel({
             </View>
           </View>
         ) : (
-          <View style={styles.empty}>
-            <Text style={styles.emptyText}>No PDF selected yet.</Text>
-          </View>
+          <EmptyState
+            icon="file-document-outline"
+            title="No PDF selected yet"
+            subtitle="Tap Choose a PDF to export pages."
+          />
         )}
 
         {image.isLoading ? (
@@ -348,8 +350,7 @@ function formatSize(bytes: number): string {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: { flex: 1 },
-  content: { padding: 20, paddingBottom: 36 },
-  title: { color: '#17233B', fontSize: 28, fontWeight: '800', marginBottom: 8 },
+  content: { padding: 20, paddingTop: 18, paddingBottom: 36 },
   description: {
     color: '#596579',
     fontSize: 15,
@@ -367,22 +368,28 @@ const styles = StyleSheet.create({
   fileCount: { color: '#687385', fontSize: 14 },
   list: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E8EDF5',
+    shadowColor: '#17233B',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
     overflow: 'hidden',
   },
-  empty: {
-    minHeight: 84,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-  },
-  emptyText: { color: '#687385', fontSize: 14 },
   fileCard: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E8EDF5',
+    shadowColor: '#17233B',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 7,
+    elevation: 2,
     padding: 12,
   },
   fileDetails: { flex: 1, marginLeft: 10 },
@@ -407,10 +414,10 @@ const styles = StyleSheet.create({
   rangeRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
   rangeInput: {
     flex: 1,
-    minHeight: 48,
+    minHeight: 52,
     borderWidth: 1,
-    borderColor: '#DDE2EA',
-    borderRadius: 12,
+    borderColor: '#E8EDF5',
+    borderRadius: 14,
     paddingHorizontal: 12,
     color: '#17233B',
     backgroundColor: '#FFFFFF',
@@ -428,15 +435,19 @@ const styles = StyleSheet.create({
   formatRow: { flexDirection: 'row', gap: 10, marginTop: 10 },
   formatButton: {
     flex: 1,
-    minHeight: 62,
+    minHeight: 68,
     justifyContent: 'center',
     paddingHorizontal: 14,
-    borderRadius: 12,
+    borderRadius: 14,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#DDE2EA',
+    borderColor: '#E8EDF5',
   },
-  activeFormatButton: { borderColor: '#2457D6', backgroundColor: '#E8EEFF' },
+  activeFormatButton: {
+    borderColor: '#2457D6',
+    backgroundColor: '#EEF2FF',
+    borderWidth: 1.5,
+  },
   formatLabel: { color: '#596579', fontSize: 14, fontWeight: '700' },
   activeFormatLabel: { color: '#1C3F9B' },
   formatHint: { color: '#687385', fontSize: 11, marginTop: 3 },
@@ -464,5 +475,5 @@ const styles = StyleSheet.create({
   success: { color: '#205C38', fontSize: 16, fontWeight: '700' },
   savedActions: { flexDirection: 'row', gap: 10, marginTop: 14 },
   savedAction: { flex: 1 },
-  exportButton: { marginTop: 18 },
+  exportButton: { marginTop: 20 },
 });

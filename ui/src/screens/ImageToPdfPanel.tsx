@@ -119,6 +119,11 @@ export function ImageToPdfPanel({
     : mode === 'scanner'
       ? 'Document Scanner'
       : 'Image to PDF';
+  const isBusy =
+    imagePdf.isPicking ||
+    imagePdf.isScanning ||
+    imagePdf.isExporting ||
+    imagePdf.isLoadingProject;
 
   useEffect(() => {
     onTitleChange(title);
@@ -148,17 +153,49 @@ export function ImageToPdfPanel({
     <View style={styles.container}>
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={
+          mode === 'imageToPdf' ? styles.content : styles.scannerContent
+        }
         scrollEnabled={!isReordering}
       >
-        <Text style={styles.title}>{title}</Text>
-        <Text style={styles.description}>
-          {isReviewing
-            ? 'Review and arrange your pages. Pinch to zoom, drag to position, and choose a page size for the whole PDF.'
-            : mode === 'scanner'
-              ? 'Scan document pages with your camera. Your pages will open in review when scanning is complete.'
-              : 'Choose images from your gallery to create a PDF. Selected images will open here to review and arrange.'}
-        </Text>
+        {mode === 'imageToPdf' &&
+        imagePdf.images.length === 0 &&
+        !imagePdf.savedFile &&
+        !imagePdf.isLoadingProject ? (
+          <View style={styles.emptyScreen}>
+            <View style={styles.imageEmptyIcon}>
+              <MaterialCommunityIcons
+                name="image-multiple-outline"
+                size={38}
+                color="#687385"
+              />
+            </View>
+            <Text style={styles.imageEmptyTitle}>No images selected yet</Text>
+            <Text style={styles.imageEmptySubtitle}>
+              Choose images from your gallery to create a PDF.
+            </Text>
+            <View style={styles.emptyAddButton}>
+              <ActionButton
+                title={imagePdf.isPicking ? 'Opening images…' : 'Add Images'}
+                onPress={() => void addMorePages()}
+                disabled={
+                  imagePdf.isPicking ||
+                  imagePdf.isExporting ||
+                  imagePdf.images.length >= MAX_DOCUMENT_PAGES
+                }
+              />
+            </View>
+          </View>
+        ) : (
+          <>
+            {mode === 'scanner' ? <Text style={styles.title}>{title}</Text> : null}
+            <Text style={styles.description}>
+              {isReviewing
+                ? 'Review and arrange your pages. Pinch to zoom, drag to position, and choose a page size for the whole PDF.'
+                : 'Scan document pages with your camera. Your pages will open in review when scanning is complete.'}
+            </Text>
+          </>
+        )}
 
         {imagePdf.notice ? (
           <Text accessibilityLiveRegion="polite" style={styles.notice}>
@@ -181,14 +218,30 @@ export function ImageToPdfPanel({
                     imagePdf.pageSize === size && styles.selectedPageSize,
                   ]}
                 >
-                  <Text
-                    style={[
-                      styles.pageSizeOptionText,
-                      imagePdf.pageSize === size && styles.selectedPageSizeText,
-                    ]}
-                  >
-                    {size === 'a4' ? 'A4' : 'Original'}
-                  </Text>
+                  <View style={styles.pageSizeOptionHeader}>
+                    <MaterialCommunityIcons
+                      name={size === 'a4' ? 'file-document-outline' : 'image-outline'}
+                      size={19}
+                      color={
+                        imagePdf.pageSize === size ? '#2457D6' : '#687385'
+                      }
+                    />
+                    <Text
+                      style={[
+                        styles.pageSizeOptionText,
+                        imagePdf.pageSize === size && styles.selectedPageSizeText,
+                      ]}
+                    >
+                      {size === 'a4' ? 'A4' : 'Original'}
+                    </Text>
+                    {imagePdf.pageSize === size ? (
+                      <MaterialCommunityIcons
+                        name="check-circle"
+                        size={18}
+                        color="#2457D6"
+                      />
+                    ) : null}
+                  </View>
                   <Text style={styles.pageSizeDescription}>
                     {size === 'a4' ? 'White A4 pages' : 'Match each image'}
                   </Text>
@@ -196,14 +249,43 @@ export function ImageToPdfPanel({
               ))}
             </View>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>
-                {isCompactOrder
-                  ? 'Selected pages'
-                  : mode === 'scanner'
+              <View style={styles.sectionHeading}>
+                <Text style={styles.sectionTitle}>
+                  {isCompactOrder
                     ? 'Selected pages'
-                    : 'Selected images'}
-              </Text>
-              <Text style={styles.count}>{imagePdf.images.length}</Text>
+                    : mode === 'scanner'
+                      ? 'Selected pages'
+                      : 'Selected images'}
+                </Text>
+                <Text style={styles.count}>{imagePdf.images.length}</Text>
+              </View>
+              {mode === 'imageToPdf' ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Add images"
+                  disabled={
+                    imagePdf.isPicking ||
+                    imagePdf.isExporting ||
+                    imagePdf.images.length >= MAX_DOCUMENT_PAGES
+                  }
+                  onPress={() => void addMorePages()}
+                  style={({ pressed }) => [
+                    styles.addImagesButton,
+                    (imagePdf.isPicking ||
+                      imagePdf.isExporting ||
+                      imagePdf.images.length >= MAX_DOCUMENT_PAGES) &&
+                      styles.footerDisabled,
+                    pressed && styles.footerPressed,
+                  ]}
+                >
+                  <MaterialCommunityIcons
+                    name="plus"
+                    size={17}
+                    color="#2457D6"
+                  />
+                  <Text style={styles.addImagesLabel}>Add Images</Text>
+                </Pressable>
+              ) : null}
             </View>
             {!isCompactOrder ? (
               <Text style={styles.lockedEditHint}>
@@ -216,6 +298,11 @@ export function ImageToPdfPanel({
               onPress={() => setIsCompactOrder((current) => !current)}
               style={styles.viewModeButton}
             >
+              <MaterialCommunityIcons
+                name={isCompactOrder ? 'view-grid-outline' : 'sort'}
+                size={17}
+                color="#2457D6"
+              />
               <Text style={styles.viewModeLabel}>
                 {isCompactOrder ? 'Back to page previews' : 'Open reorder list'}
               </Text>
@@ -255,7 +342,8 @@ export function ImageToPdfPanel({
               )
             ))}
           </>
-        ) : isReviewing &&
+        ) : mode === 'scanner' &&
+          isReviewing &&
           imagePdf.images.length === 0 &&
           !imagePdf.savedFile &&
           !imagePdf.isLoadingProject ? (
@@ -314,7 +402,7 @@ export function ImageToPdfPanel({
           </View>
         ) : null}
 
-        {!imagePdf.savedFile ? (
+        {mode === 'scanner' && !imagePdf.savedFile ? (
           <View style={styles.reviewFooter}>
             <Pressable
               accessibilityRole="button"
@@ -445,6 +533,38 @@ export function ImageToPdfPanel({
           </View>
         ) : null}
       </ScrollView>
+      {mode === 'imageToPdf' &&
+      imagePdf.images.length > 0 &&
+      !imagePdf.savedFile ? (
+        <View style={styles.imageActionBar}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: isBusy }}
+            disabled={isBusy}
+            onPress={discardAndGoBack}
+            style={({ pressed }) => [
+              styles.imageDiscardButton,
+              isBusy && styles.footerDisabled,
+              pressed && !isBusy && styles.footerPressed,
+            ]}
+          >
+            <Text style={styles.imageDiscardLabel}>Discard</Text>
+          </Pressable>
+          <View style={styles.imageCreateButton}>
+            <ActionButton
+              title={
+                imagePdf.isSaving
+                  ? 'Saving…'
+                  : imagePdf.isExporting
+                    ? 'Creating…'
+                    : 'Create PDF'
+              }
+              onPress={beginPdfCreation}
+              disabled={isBusy || imagePdf.images.length === 0}
+            />
+          </View>
+        </View>
+      ) : null}
       <Modal
         visible={isNameDialogVisible}
         transparent
@@ -829,6 +949,9 @@ function ImageReviewCard({
             ]}
           />
         ) : null}
+        <View pointerEvents="none" style={styles.pageBadge}>
+          <Text style={styles.pageBadgeLabel}>Page {index + 1}</Text>
+        </View>
       </View>
       <Text style={styles.gestureHint}>Pinch to zoom · drag to position</Text>
       <View style={styles.controls}>
@@ -1069,9 +1192,40 @@ function touchDistance(
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: { flex: 1 },
-  content: { padding: 20, paddingBottom: 36 },
+  content: { flexGrow: 1, padding: 20, paddingTop: 18, paddingBottom: 24 },
+  scannerContent: { padding: 20, paddingTop: 18, paddingBottom: 36 },
   title: { color: '#17233B', fontSize: 28, fontWeight: '800', marginBottom: 8 },
-  description: { color: '#596579', fontSize: 15, lineHeight: 22, marginBottom: 16 },
+  description: { color: '#687385', fontSize: 15, lineHeight: 22, marginBottom: 16 },
+  emptyScreen: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    paddingBottom: 24,
+  },
+  imageEmptyIcon: {
+    width: 76,
+    height: 76,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#EEF2FF',
+    borderRadius: 24,
+    marginBottom: 18,
+  },
+  imageEmptyTitle: {
+    color: '#17233B',
+    fontSize: 18,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  imageEmptySubtitle: {
+    color: '#687385',
+    fontSize: 13,
+    lineHeight: 19,
+    textAlign: 'center',
+    marginTop: 8,
+  },
+  emptyAddButton: { width: '100%', maxWidth: 280, marginTop: 24 },
   pageSizeLabel: {
     color: '#17233B',
     fontSize: 15,
@@ -1079,23 +1233,35 @@ const styles = StyleSheet.create({
     marginTop: 18,
     marginBottom: 8,
   },
-  pageSizeOptions: { flexDirection: 'row', gap: 10 },
+  pageSizeOptions: { flexDirection: 'row', gap: 12 },
   pageSizeOption: {
     flex: 1,
-    padding: 12,
+    minHeight: 82,
+    justifyContent: 'center',
+    padding: 13,
     backgroundColor: '#FFFFFF',
-    borderRadius: 10,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#DDE2EA',
+    borderColor: '#E8EDF5',
+    shadowColor: '#17233B',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 7,
+    elevation: 2,
   },
-  selectedPageSize: { borderColor: '#2457D6', backgroundColor: '#EEF3FF' },
-  pageSizeOptionText: { color: '#17233B', fontSize: 14, fontWeight: '700' },
+  selectedPageSize: {
+    borderColor: '#2457D6',
+    borderWidth: 1.5,
+    backgroundColor: '#EEF2FF',
+  },
+  pageSizeOptionHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  pageSizeOptionText: { flex: 1, color: '#17233B', fontSize: 14, fontWeight: '700' },
   selectedPageSizeText: { color: '#1C3F9B' },
   pageSizeDescription: { color: '#687385', fontSize: 11, marginTop: 4 },
   notice: {
     color: '#596579',
     backgroundColor: '#EEF1F6',
-    borderRadius: 10,
+    borderRadius: 14,
     padding: 12,
     marginTop: 14,
   },
@@ -1104,7 +1270,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E8EDF5',
+    shadowColor: '#17233B',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
     marginTop: 18,
   },
   emptyText: { color: '#687385', fontSize: 14, marginTop: 10 },
@@ -1115,8 +1288,21 @@ const styles = StyleSheet.create({
     marginTop: 22,
     marginBottom: 10,
   },
+  sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   sectionTitle: { color: '#17233B', fontSize: 17, fontWeight: '700' },
   count: { color: '#687385', fontSize: 14 },
+  addImagesButton: {
+    minHeight: 38,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#D8E2FF',
+    borderRadius: 11,
+  },
+  addImagesLabel: { color: '#2457D6', fontSize: 12, fontWeight: '700' },
   lockedEditHint: {
     color: '#687385',
     fontSize: 12,
@@ -1126,16 +1312,33 @@ const styles = StyleSheet.create({
   },
   viewModeButton: {
     alignSelf: 'flex-end',
-    paddingVertical: 6,
-    paddingHorizontal: 2,
+    minHeight: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#D8E2FF',
+    borderRadius: 12,
+    marginBottom: 8,
   },
-  viewModeLabel: { color: '#2457D6', fontSize: 13, fontWeight: '600' },
+  viewModeLabel: { color: '#2457D6', fontSize: 13, fontWeight: '700' },
   reorderHint: { color: '#687385', fontSize: 12, marginBottom: 8 },
   card: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E8EDF5',
     padding: 12,
     marginBottom: 14,
+    shadowColor: '#17233B',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
   },
   draggingCard: { borderWidth: 1, borderColor: '#2457D6' },
   compactRow: {
@@ -1144,9 +1347,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E8EDF5',
     padding: 10,
     marginBottom: 8,
+    shadowColor: '#17233B',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
   },
   compactThumbnail: {
     width: 48,
@@ -1167,10 +1377,21 @@ const styles = StyleSheet.create({
     width: '100%',
     aspectRatio: A4_RATIO,
     backgroundColor: '#FFFFFF',
-    borderColor: '#DDE2EA',
+    borderColor: '#E8EDF5',
     borderWidth: 1,
+    borderRadius: 12,
     overflow: 'hidden',
   },
+  pageBadge: {
+    position: 'absolute',
+    top: 10,
+    left: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    backgroundColor: 'rgba(23,35,59,0.78)',
+    borderRadius: 10,
+  },
+  pageBadgeLabel: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
   previewImage: { position: 'absolute' },
   gestureHint: {
     color: '#687385',
@@ -1215,6 +1436,29 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 18,
   },
+  imageActionBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 12,
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
+    borderTopColor: '#E8EDF5',
+  },
+  imageDiscardButton: {
+    width: 104,
+    minHeight: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD3E1',
+    borderRadius: 14,
+  },
+  imageDiscardLabel: { color: '#2457D6', fontSize: 14, fontWeight: '700' },
+  imageCreateButton: { flex: 1 },
   footerButton: {
     flex: 1,
     flexBasis: 0,

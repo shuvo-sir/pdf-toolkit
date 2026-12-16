@@ -198,7 +198,7 @@ export function PdfViewerScreen({
   );
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
+    <SafeAreaView style={styles.screen} edges={['left', 'right', 'bottom']}>
       {html && !error ? (
         <WebView
           ref={(instance) => {

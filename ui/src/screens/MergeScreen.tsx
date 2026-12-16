@@ -6,7 +6,9 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import MaterialCommunityIcons from '@expo/vector-icons/build/MaterialCommunityIcons';
 import { ActionButton } from '../components/ActionButton';
+import { EmptyState } from '../components/EmptyState';
 import { PdfFileRow } from '../components/PdfFileRow';
 import { useMergePdf } from '../hooks/useMergePdf';
 import type { RootStackScreenProps } from '../navigation/RootNavigator';
@@ -39,15 +41,19 @@ export function MergeScreen({
   return (
     <SafeAreaView
       style={styles.safeArea}
-      edges={['left', 'right', 'top', 'bottom']}
+      edges={['left', 'right', 'bottom']}
     >
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.title}>Merge PDFs</Text>
         <Text style={styles.description}>
           Choose at least two PDFs, arrange them in the order you want, and save
           the merged file on your device.
         </Text>
         <View style={styles.privacy}>
+          <MaterialCommunityIcons
+            name="shield-check-outline"
+            size={21}
+            color="#28764A"
+          />
           <Text style={styles.privacyText}>
             Files stay on this device. Combined input limit: 50 MB.
           </Text>
@@ -65,9 +71,11 @@ export function MergeScreen({
           <Text style={styles.fileCount}>{files.length}</Text>
         </View>
         {files.length === 0 ? (
-          <View style={styles.empty}>
-            <Text style={styles.emptyText}>No PDFs selected yet.</Text>
-          </View>
+          <EmptyState
+            icon="file-pdf-box"
+            title="No PDFs selected yet"
+            subtitle="Tap Choose PDF files to add at least two PDFs."
+          />
         ) : (
           <View style={styles.list}>
             {files.map((file, index) => (
@@ -109,11 +117,13 @@ export function MergeScreen({
             </View>
           </View>
         ) : (
-          <ActionButton
-            title={isMerging ? 'Merging and saving…' : 'Merge & Save'}
-            onPress={() => void mergeAndSave()}
-            disabled={isBusy || files.length < 2}
-          />
+          <View style={styles.mergeAction}>
+            <ActionButton
+              title={isMerging ? 'Merging and saving…' : 'Merge & Save'}
+              onPress={() => void mergeAndSave()}
+              disabled={isBusy || files.length < 2}
+            />
+          </View>
         )}
         {isMerging ? (
           <View style={styles.loading}>
@@ -131,16 +141,20 @@ function createStyles(theme: 'light' | 'dark') {
 
   return StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
-  content: { padding: 20, paddingBottom: 36 },
-  title: { color: colors.text, fontSize: 28, fontWeight: '800', marginBottom: 8 },
+  content: { padding: 20, paddingTop: 18, paddingBottom: 36 },
   description: { color: colors.secondaryText, fontSize: 15, lineHeight: 22, marginBottom: 16 },
   privacy: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
     padding: 12,
     backgroundColor: '#E9F4ED',
-    borderRadius: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#D5EBDD',
     marginBottom: 18,
   },
-  privacyText: { color: '#205C38', fontSize: 13, fontWeight: '600' },
+  privacyText: { flex: 1, color: '#205C38', fontSize: 13, fontWeight: '600', lineHeight: 19 },
   listHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -150,21 +164,19 @@ function createStyles(theme: 'light' | 'dark') {
   },
   listTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
   fileCount: { color: colors.secondaryText, fontSize: 14 },
-  empty: {
-    minHeight: 84,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: 12,
-    marginBottom: 20,
-  },
-  emptyText: { color: colors.secondaryText, fontSize: 14 },
   list: {
     backgroundColor: colors.surface,
-    borderRadius: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    shadowColor: '#17233B',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: theme === 'dark' ? 0 : 0.05,
+    shadowRadius: 8,
+    elevation: theme === 'dark' ? 0 : 2,
     overflow: 'hidden',
-    marginBottom: 20,
   },
+  mergeAction: { marginTop: 20 },
   error: {
     color: '#9B1C15',
     backgroundColor: '#FCE8E6',

@@ -44,15 +44,26 @@ function createStyles(theme: 'light' | 'dark') {
 
   return StyleSheet.create({
   button: {
-    minHeight: 48,
-    borderRadius: 12,
+    minHeight: 52,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 16,
   },
-  primary: { backgroundColor: '#2457D6' },
-  secondary: { backgroundColor: colors.accentSurface },
-  disabled: { opacity: 0.45 },
+  primary: {
+    backgroundColor: '#2457D6',
+    shadowColor: '#173A91',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.16,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  secondary: {
+    backgroundColor: colors.accentSurface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  disabled: { opacity: 0.5 },
   pressed: { opacity: 0.78 },
   label: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
   secondaryLabel: { color: colors.accent },

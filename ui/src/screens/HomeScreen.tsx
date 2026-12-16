@@ -61,21 +61,25 @@ export function HomeScreen({
   const quickTools = [
     {
       title: 'Merge PDFs',
+      subtitle: 'Combine files',
       icon: 'file-document-multiple-outline' as const,
       onPress: () => navigation.navigate('Merge'),
     },
     {
       title: 'Compress PDF',
+      subtitle: 'Reduce file size',
       icon: 'arrow-collapse-all' as const,
       onPress: () => navigation.navigate('Compress'),
     },
     {
       title: 'Watermark',
+      subtitle: 'Mark every page',
       icon: 'watermark' as const,
       onPress: () => navigation.navigate('Watermark'),
     },
     {
       title: 'My Files',
+      subtitle: 'Browse files',
       icon: 'folder-outline' as const,
       onPress: () => navigation.navigate('Files'),
     },
@@ -117,6 +121,7 @@ export function HomeScreen({
             pressed && styles.pressed,
           ]}
         >
+          <View pointerEvents="none" style={styles.scanDecoration} />
           <View style={styles.scanIcon}>
             <MaterialCommunityIcons
               name="camera-outline"
@@ -174,11 +179,13 @@ export function HomeScreen({
                   pressed && styles.pressedCard,
                 ]}
               >
-                <MaterialCommunityIcons
-                  name="file-pdf-box"
-                  size={30}
-                  color="#DC2626"
-                />
+                <View style={styles.pdfBadge}>
+                  <MaterialCommunityIcons
+                    name="file-pdf-box"
+                    size={34}
+                    color="#DC2626"
+                  />
+                </View>
                 <Text numberOfLines={1} style={styles.recentName}>
                   {file.name}
                 </Text>
@@ -213,10 +220,17 @@ export function HomeScreen({
             >
               <MaterialCommunityIcons
                 name={tool.icon}
-                size={27}
+                size={22}
                 color={colors.accent}
               />
-              <Text style={styles.quickLabel}>{tool.title}</Text>
+              <View style={styles.quickText}>
+                <Text numberOfLines={1} style={styles.quickLabel}>
+                  {tool.title}
+                </Text>
+                <Text numberOfLines={1} style={styles.quickDescription}>
+                  {tool.subtitle}
+                </Text>
+              </View>
             </Pressable>
           ))}
         </View>
@@ -247,7 +261,7 @@ function createStyles(theme: 'light' | 'dark') {
   return StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
   scrollView: { flex: 1 },
-  content: { padding: 20, paddingBottom: 40 },
+  content: { padding: 20, paddingBottom: 112 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -255,14 +269,14 @@ function createStyles(theme: 'light' | 'dark') {
     marginBottom: 22,
   },
   settingsButton: {
-    width: 42,
-    height: 42,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: 14,
+    backgroundColor: '#EEF2FF',
+    borderRadius: 12,
   },
-  appName: { color: colors.text, fontSize: 27, fontWeight: '800' },
+  appName: { color: colors.text, fontSize: 29, fontWeight: '800' },
   subtitle: { color: colors.secondaryText, fontSize: 13, marginTop: 4 },
   scanCard: {
     minHeight: 104,
@@ -270,12 +284,23 @@ function createStyles(theme: 'light' | 'dark') {
     alignItems: 'center',
     padding: 18,
     backgroundColor: '#2457D6',
-    borderRadius: 16,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
     shadowColor: dark ? '#000000' : '#173A91',
     shadowOffset: { width: 0, height: 5 },
     shadowOpacity: 0.18,
     shadowRadius: 10,
-    elevation: 5,
+    elevation: 4,
+  },
+  scanDecoration: {
+    position: 'absolute',
+    width: 82,
+    height: 82,
+    right: 12,
+    top: 10,
+    borderRadius: 41,
+    backgroundColor: 'rgba(255,255,255,0.08)',
   },
   scanIcon: {
     width: 52,
@@ -299,14 +324,29 @@ function createStyles(theme: 'light' | 'dark') {
   seeAllButton: { paddingVertical: 6, paddingHorizontal: 4 },
   seeAllText: { color: colors.accent, fontSize: 13, fontWeight: '700' },
   recentLoading: { height: 106 },
-  recentList: { gap: 10, paddingRight: 20 },
+  recentList: { gap: 12, paddingRight: 20, paddingBottom: 4 },
+  pdfBadge: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FEF2F2',
+    borderRadius: 14,
+  },
   recentCard: {
     width: 190,
-    minHeight: 106,
+    minHeight: 122,
     justifyContent: 'center',
     padding: 14,
     backgroundColor: colors.surface,
-    borderRadius: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    shadowColor: '#17233B',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: dark ? 0 : 0.06,
+    shadowRadius: 8,
+    elevation: dark ? 0 : 2,
   },
   recentName: {
     color: colors.text,
@@ -329,7 +369,7 @@ function createStyles(theme: 'light' | 'dark') {
   quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   quickCard: {
     width: '48%',
-    minHeight: 92,
+    minHeight: 96,
     flexGrow: 1,
     flexBasis: '45%',
     flexDirection: 'row',
@@ -337,9 +377,18 @@ function createStyles(theme: 'light' | 'dark') {
     gap: 10,
     paddingHorizontal: 14,
     backgroundColor: colors.surface,
-    borderRadius: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    shadowColor: '#17233B',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: dark ? 0 : 0.05,
+    shadowRadius: 7,
+    elevation: dark ? 0 : 2,
   },
-  quickLabel: { flexShrink: 1, color: colors.text, fontSize: 13, fontWeight: '700' },
+  quickText: { flex: 1, minWidth: 0 },
+  quickLabel: { color: colors.text, fontSize: 13, fontWeight: '700' },
+  quickDescription: { color: colors.secondaryText, fontSize: 11, marginTop: 4 },
   pressed: { opacity: 0.88 },
   pressedCard: { backgroundColor: colors.pressed },
 });

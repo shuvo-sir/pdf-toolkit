@@ -276,11 +276,9 @@ export function SignatureScreen({
   return (
     <SafeAreaView
       style={styles.safeArea}
-      edges={['left', 'right', 'top', 'bottom']}
+      edges={['left', 'right', 'bottom']}
     >
       <View style={styles.screen}>
-        <Text style={styles.title}>Signature PDF</Text>
-
         {step === 'select' ? (
           <View style={styles.selectScreen}>
             <View style={styles.selectHeader}>
@@ -373,6 +371,7 @@ export function SignatureScreen({
             >
               <Text style={styles.backButtonText}>Back</Text>
             </Pressable>
+            <Text style={styles.placeHeaderTitle}>Place signature</Text>
             <View style={styles.placeHeaderSpacer} />
           </View>
 
@@ -591,16 +590,8 @@ function getPageFrame(
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#F6F8FC' },
   screen: { flex: 1, minHeight: 0 },
-  title: {
-    color: '#17233B',
-    fontSize: 28,
-    fontWeight: '800',
-    marginHorizontal: 20,
-    marginTop: 16,
-    marginBottom: 8,
-  },
   selectScreen: { flex: 1, minHeight: 0, backgroundColor: '#F6F8FC' },
-  selectHeader: { padding: 16, backgroundColor: '#F6F8FC' },
+  selectHeader: { padding: 16, paddingBottom: 10, backgroundColor: '#F6F8FC' },
   instructions: {
     color: '#475467',
     fontSize: 14,
@@ -609,8 +600,9 @@ const styles = StyleSheet.create({
   },
   canvasSection: {
     flex: 1,
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
     paddingHorizontal: 16,
+    paddingTop: 4,
   },
   canvasHint: {
     color: '#687385',
@@ -620,24 +612,30 @@ const styles = StyleSheet.create({
   },
   stepFooter: {
     paddingHorizontal: 16,
-    paddingTop: 10,
+    paddingTop: 20,
     paddingBottom: 12,
     backgroundColor: '#F6F8FC',
   },
   signatureCanvasFrame: {
     width: '100%',
-    height: 190,
+    height: 176,
     borderWidth: 2,
-    borderColor: '#2457D6',
-    borderRadius: 12,
+    borderStyle: 'dashed',
+    borderColor: '#CBD3E1',
+    borderRadius: 16,
     overflow: 'hidden',
-    backgroundColor: '#F8F9FA',
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#17233B',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
   },
   signatureActions: {
     flexDirection: 'row',
     alignItems: 'stretch',
     gap: 12,
-    marginTop: 12,
+    marginTop: 10,
   },
   clearSignatureButton: {
     flex: 1,
@@ -645,9 +643,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#2457D6',
-    borderRadius: 12,
-    backgroundColor: '#FFFFFF',
+    borderColor: '#D8E2FF',
+    borderRadius: 14,
+    backgroundColor: '#EEF2FF',
   },
   clearSignatureButtonText: {
     color: '#2457D6',
@@ -663,7 +661,7 @@ const styles = StyleSheet.create({
   },
   placeScreen: { flex: 1, minHeight: 0, backgroundColor: '#F6F8FC' },
   placeHeader: {
-    minHeight: 54,
+    minHeight: 58,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
@@ -680,6 +678,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
   backButtonText: { color: '#2457D6', fontSize: 14, fontWeight: '700' },
+  placeHeaderTitle: {
+    color: '#17233B',
+    fontSize: 16,
+    fontWeight: '700',
+    marginLeft: 12,
+  },
   placeHeaderSpacer: { flex: 1 },
   pageSelectorPane: {
     paddingHorizontal: 16,
@@ -751,7 +755,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.75 },
   saveFooter: {
     paddingHorizontal: 16,
-    paddingTop: 10,
+    paddingTop: 20,
     paddingBottom: 12,
     backgroundColor: '#F6F8FC',
   },
